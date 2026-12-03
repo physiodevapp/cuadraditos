@@ -1,0 +1,242 @@
+// Cuadraditos: PWA + API + recordatorios (Web Push) en un único Worker.
+// Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
+// del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
+import { ASSETS } from './assets.js';
+import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
+
+const APP_VERSION = '1';
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
+const dec = new TextDecoder();
+const enc = new TextEncoder();
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+});
+const fail = (msg, status = 400) => json({ error: msg }, status);
+
+// ---------- Access ----------
+let certs = null, certsAt = 0;
+async function accessKeys(env, force) {
+  if (force || !certs || Date.now() - certsAt > 3600e3) {
+    const r = await fetch(`https://${env.ACCESS_TEAM}/cdn-cgi/access/certs`);
+    certs = (await r.json()).keys || [];
+    certsAt = Date.now();
+  }
+  return certs;
+}
+
+async function accessEmail(req, env) {
+  const jwt = req.headers.get('Cf-Access-Jwt-Assertion');
+  if (!jwt) return null;
+  const parts = jwt.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const [h, p, s] = parts;
+    const head = JSON.parse(dec.decode(unb64u(h)));
+    const pay = JSON.parse(dec.decode(unb64u(p)));
+    const aud = Array.isArray(pay.aud) ? pay.aud : [pay.aud];
+    if (!aud.includes(env.ACCESS_AUD)) return null;
+    if (pay.iss !== `https://${env.ACCESS_TEAM}`) return null;
+    if (!pay.exp || pay.exp * 1000 < Date.now()) return null;
+    let jwk = (await accessKeys(env)).find((k) => k.kid === head.kid);
+    if (!jwk) jwk = (await accessKeys(env, true)).find((k) => k.kid === head.kid);
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64u(s), enc.encode(`${h}.${p}`));
+    return ok && pay.email ? String(pay.email).toLowerCase() : null;
+  } catch { return null; }
+}
+
+// ---------- Hora de Madrid ----------
+function madridNow(d = new Date()) {
+  const f = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${f.year}-${f.month}-${f.day}`, hm: `${f.hour}:${f.minute}` };
+}
+const mins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
+
+// ---------- API ----------
+async function ownGoal(env, owner, id) {
+  return env.DB.prepare('SELECT * FROM goals WHERE id = ?1 AND owner = ?2').bind(id, owner).first();
+}
+
+async function readBody(req) {
+  try { return await req.json(); } catch { return null; }
+}
+
+async function api(req, env, url, owner) {
+  const path = url.pathname;
+  const m = req.method;
+
+  if (path === '/api/state' && m === 'GET') {
+    const goals = (await env.DB.prepare(
+      'SELECT id, name, created, reminder FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
+    ).bind(owner).all()).results;
+    const days = (await env.DB.prepare(
+      'SELECT d.goal_id, d.day, d.level FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL'
+    ).bind(owner).all()).results;
+    const byGoal = Object.fromEntries(goals.map((g) => [g.id, (g.days = {})]));
+    for (const d of days) if (byGoal[d.goal_id]) byGoal[d.goal_id][d.day] = d.level;
+    return json({ goals, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today: madridNow().date });
+  }
+
+  if (path === '/api/goals' && m === 'POST') {
+    const b = await readBody(req);
+    const name = String(b?.name || '').trim().slice(0, 60);
+    if (!name) return fail('Falta el nombre');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM goals WHERE owner = ?1 AND deleted_at IS NULL').bind(owner).first('n');
+    if (n >= 20) return fail('Máximo 20 objetivos');
+    const id = 'g' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const created = DAY_RE.test(b?.created || '') ? b.created : madridNow().date;
+    await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort) VALUES (?1, ?2, ?3, ?4, ?5)')
+      .bind(id, owner, name, created, Date.now()).run();
+    return json({ id, name, created, reminder: null, days: {} }, 201);
+  }
+
+  const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
+  if (gm) {
+    const g = await ownGoal(env, owner, gm[1]);
+    if (!g) return fail('No existe', 404);
+    if (gm[2] && m === 'POST') {
+      await env.DB.prepare('UPDATE goals SET deleted_at = NULL WHERE id = ?1').bind(g.id).run();
+      return json({ ok: true });
+    }
+    if (m === 'DELETE') {
+      await env.DB.prepare('UPDATE goals SET deleted_at = ?2 WHERE id = ?1').bind(g.id, Date.now()).run();
+      return json({ ok: true });
+    }
+    if (m === 'PATCH') {
+      const b = (await readBody(req)) || {};
+      if ('name' in b) {
+        const name = String(b.name || '').trim().slice(0, 60);
+        if (!name) return fail('Falta el nombre');
+        await env.DB.prepare('UPDATE goals SET name = ?2 WHERE id = ?1').bind(g.id, name).run();
+      }
+      if ('reminder' in b) {
+        const r = b.reminder;
+        if (r !== null && !HM_RE.test(r)) return fail('Hora no válida');
+        // Si la hora nueva ya ha pasado hoy, el primer aviso será mañana
+        const now = madridNow();
+        const last = r && mins(r) <= mins(now.hm) ? now.date : null;
+        await env.DB.prepare('UPDATE goals SET reminder = ?2, last_reminded = ?3 WHERE id = ?1').bind(g.id, r, last).run();
+      }
+      return json({ ok: true });
+    }
+  }
+
+  if (path === '/api/days' && m === 'PUT') {
+    const b = await readBody(req);
+    const level = Number(b?.level);
+    if (!b || !DAY_RE.test(b.day || '') || !Number.isInteger(level) || level < 0 || level > 4) return fail('Datos no válidos');
+    if (b.day > madridNow().date) return fail('Ese día aún no ha llegado');
+    const g = await ownGoal(env, owner, String(b.goal || ''));
+    if (!g || g.deleted_at) return fail('No existe', 404);
+    if (level === 0) await env.DB.prepare('DELETE FROM days WHERE goal_id = ?1 AND day = ?2').bind(g.id, b.day).run();
+    else await env.DB.prepare('INSERT INTO days (goal_id, day, level) VALUES (?1, ?2, ?3) ON CONFLICT (goal_id, day) DO UPDATE SET level = excluded.level')
+      .bind(g.id, b.day, level).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/api/push/subscribe' && m === 'POST') {
+    const b = await readBody(req);
+    if (!b || !validEndpoint(b.endpoint || '')) return fail('Dirección de avisos no válida');
+    if (!validKeys(b.p256dh || '', b.auth || '')) return fail('Claves no válidas');
+    await env.DB.prepare('INSERT INTO subs (endpoint, owner, p256dh, auth, created) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (endpoint) DO UPDATE SET owner = excluded.owner, p256dh = excluded.p256dh, auth = excluded.auth')
+      .bind(b.endpoint, owner, b.p256dh, b.auth, Date.now()).run();
+    // Como mucho 10 móviles por persona
+    await env.DB.prepare('DELETE FROM subs WHERE owner = ?1 AND endpoint NOT IN (SELECT endpoint FROM subs WHERE owner = ?1 ORDER BY created DESC LIMIT 10)').bind(owner).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/api/push/unsubscribe' && m === 'POST') {
+    const b = await readBody(req);
+    await env.DB.prepare('DELETE FROM subs WHERE endpoint = ?1 AND owner = ?2').bind(String(b?.endpoint || ''), owner).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/api/push/test' && m === 'POST') {
+    const b = await readBody(req);
+    const sub = await env.DB.prepare('SELECT * FROM subs WHERE endpoint = ?1 AND owner = ?2').bind(String(b?.endpoint || ''), owner).first();
+    if (!sub) return fail('Este móvil no tiene los avisos activados', 404);
+    const status = await sendPush(sub, { title: 'Cuadraditos', body: 'Los recordatorios funcionan en este móvil.', tag: 'prueba' }, env);
+    if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint = ?1').bind(sub.endpoint).run();
+    return status >= 200 && status < 300 ? json({ ok: true }) : fail(`El servicio de avisos respondió ${status}`, 502);
+  }
+
+  return fail('No encontrado', 404);
+}
+
+// ---------- Recordatorios (cada 5 min) ----------
+async function reminders(env) {
+  const now = madridNow();
+  const due = (await env.DB.prepare(
+    `SELECT g.id, g.owner, g.name, g.reminder FROM goals g
+     WHERE g.deleted_at IS NULL AND g.reminder IS NOT NULL AND g.reminder <= ?1
+       AND (g.last_reminded IS NULL OR g.last_reminded < ?2)`
+  ).bind(now.hm, now.date).all()).results;
+  if (!due.length) return { sent: 0 };
+
+  let sent = 0;
+  const subsByOwner = {};
+  for (const g of due) {
+    await env.DB.prepare('UPDATE goals SET last_reminded = ?2 WHERE id = ?1').bind(g.id, now.date).run();
+    // Solo dentro de la hora siguiente a la elegida (si el Worker estuvo parado, no avisa a deshora)
+    if (mins(now.hm) - mins(g.reminder) >= 60) continue;
+    const done = await env.DB.prepare('SELECT level FROM days WHERE goal_id = ?1 AND day = ?2').bind(g.id, now.date).first();
+    if (done) continue;
+    subsByOwner[g.owner] ??= (await env.DB.prepare('SELECT * FROM subs WHERE owner = ?1').bind(g.owner).all()).results;
+    for (const sub of subsByOwner[g.owner]) {
+      try {
+        const status = await sendPush(sub, {
+          title: g.name,
+          body: 'Aún no has marcado hoy. ¿Cómo ha ido?',
+          tag: 'goal-' + g.id, goal: g.id, day: now.date,
+        }, env);
+        if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint = ?1').bind(sub.endpoint).run();
+        else if (status >= 200 && status < 300) sent++;
+        else console.log('Aviso rechazado', status);
+      } catch (e) { console.log('No se pudo enviar un aviso', String(e)); }
+    }
+  }
+  return { sent };
+}
+
+// ---------- Entrada ----------
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname === '/' ? '/index.html' : url.pathname;
+
+    if (path.startsWith('/api/')) {
+      const owner = await accessEmail(req, env);
+      if (!owner) return fail('Sesión caducada', 401);
+      try { return await api(req, env, url, owner); }
+      catch (e) { console.log('Error en la API', String(e)); return fail('Error del servidor', 500); }
+    }
+
+    const a = ASSETS[path];
+    if (!a || req.method !== 'GET') return new Response('No encontrado', { status: 404 });
+    // Fuera de las rutas públicas (manifiesto e iconos), exigir sesión de Access también aquí
+    if (!PUBLIC_PATHS.has(path) && !(await accessEmail(req, env))) {
+      return new Response('Necesitas entrar con tu correo', { status: 401 });
+    }
+    const body = a.b64 ? Uint8Array.from(atob(a.body), (c) => c.charCodeAt(0)) : a.body;
+    return new Response(body, {
+      headers: {
+        'Content-Type': a.type,
+        'Cache-Control': PUBLIC_PATHS.has(path) ? 'public, max-age=86400' : 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+        ...(path === '/index.html' ? { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'" } : {}),
+        ...(path === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
+      },
+    });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(reminders(env).then((r) => r.sent && console.log('Recordatorios enviados', r.sent)));
+  },
+};

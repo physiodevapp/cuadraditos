@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Cuadraditos</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#8d96a0);--line:light-dark(#d1d9e0,#30363d);--soft:light-dark(#f6f8fa,#151b23);--l0:light-dark(#ebedf0,#1d232b);--l1:light-dark(#9be9a8,#0e4429);--l2:light-dark(#40c463,#006d32);--l3:light-dark(#30a14e,#26a641);--l4:light-dark(#216e39,#39d353);--acc:light-dark(#1f883d,#3fb950);--warn:light-dark(#cf222e,#f85149);--c:15px;--g:3px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Mona Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+.l0{background:var(--l0)}.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3)}.l4{background:var(--l4)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(min-width:900px){:root{--c:17px;--g:4px}}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bell{flex:none;width:44px;padding:0;display:grid;place-items:center;position:relative;background:transparent}
+.bell svg{width:22px;height:22px}
+.bell.on{color:var(--acc);border-color:var(--acc)}
+.bell .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--acc);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.4}}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:var(--soft)}
+.card p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.danger{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:600}
+.banner{background:var(--warn);color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner button{background:#fff;color:#000;border:0;font-weight:600}
+
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:6px}
+.tab{flex:none;border-radius:999px;font-weight:600;font-size:15px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab.add{background:transparent;border-style:dashed;color:var(--mute)}
+.gact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;color:var(--mute)}
+.gact button{min-height:38px;font-size:14px;background:transparent}
+.gact .del{color:var(--warn)}
+.gact label{display:inline-flex;gap:8px;align-items:center;color:var(--ink)}
+.gact input[type=time]{min-height:38px;font-size:15px;padding:0 8px}
+.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.inline input{flex:1 1 220px}
+
+.board{border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px}
+.scroller{overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.graph{display:grid;grid-template-columns:28px auto;gap:6px;width:max-content}
+.months,.cells{display:grid;grid-auto-flow:column;grid-auto-columns:var(--c);gap:var(--g)}
+.months{grid-template-rows:16px;font-size:12px;color:var(--mute);line-height:16px}
+.months span{white-space:nowrap;overflow:visible}
+.cells{grid-template-rows:repeat(7,var(--c))}
+.wd{display:grid;grid-template-rows:repeat(7,var(--c));gap:var(--g);font-size:11px;color:var(--mute);line-height:var(--c)}
+.cell{width:var(--c);height:var(--c);min-height:0;padding:0;border-radius:3px;border:1px solid light-dark(#1f232812,#ffffff0d)}
+.cell.fut{visibility:hidden}
+.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cell.today:not(.sel){box-shadow:inset 0 0 0 1.5px var(--acc)}
+.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px}
+.legend .sw{display:inline-flex;gap:3px;vertical-align:middle;margin:0 6px}
+.legend .sw i{width:12px;height:12px;border-radius:3px;display:block}
+.empty{padding:28px 6px;text-align:center}
+.empty h2{font-size:24px;margin:0 0 6px}
+.empty p{color:var(--mute);margin:0 0 16px}
+.empty form{display:flex;gap:8px;max-width:480px;margin:0 auto;flex-wrap:wrap}
+.empty input{flex:1 1 220px}
+
+.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px 28px;margin-top:22px;align-items:start}
+.pick h2{font-size:22px;margin:0 0 2px;line-height:1.2}
+.pick .when{color:var(--mute);font-size:15px;margin:0 0 14px}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lv button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;min-height:88px;font-weight:600;font-size:14px;background:var(--bg);transition:transform .12s}
+.lv button i{width:30px;height:30px;border-radius:6px;display:block}
+.lv button[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
+.lv button:active{transform:scale(.96)}
+.prow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.prow button{background:transparent;font-size:14px;min-height:40px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font-size:clamp(28px,4vw,38px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mute);font-size:14px}
+.stat.hot b{color:var(--acc)}
+@media(max-width:700px){.day{grid-template-columns:minmax(0,1fr)}}
+
+footer{margin-top:28px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s;max-width:calc(100vw - 24px);z-index:9}
+.toast.on{transform:translate(-50%,0)}
+.toast button{background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 id="title">Cuadraditos</h1>
+  <button class="bell" id="bell" type="button" aria-label="Recordatorios en este móvil">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line id="bellOff" x1="3" y1="3" x2="21" y2="21"/></svg>
+    <span class="dot" id="bellDot" hidden></span>
+  </button>
+</header>
+<div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
+<section class="card" id="pushCard" hidden>
+  <p id="pushText">Comprobando…</p>
+  <div class="row" id="pushBtns"></div>
+</section>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Objetivos"></nav>
+<div id="gbar"></div>
+<section class="board" id="board" aria-label="Cuadrícula del año"><p style="color:var(--mute);margin:0">Cargando…</p></section>
+<section class="day" id="day" hidden>
+  <div class="pick">
+    <h2 id="dayTitle">Hoy</h2>
+    <p class="when" id="dayWhen">&nbsp;</p>
+    <div class="lv" id="lv"></div>
+    <div class="prow"><button id="clear" type="button">Quitar marca</button><button id="goToday" type="button" hidden>Volver a hoy</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+</section>
+<footer><span id="sync">&nbsp;</span><span>Toca un cuadrado para marcar o corregir ese día.</span></footer>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
+</div>
+<script>
+{
+const LV=['Sin marcar','Poco','Normal','Bien','A tope'];
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const DIA=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>key(new Date());
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let S={goals:store.get('cd.goals')||[]};
+let active=store.get('cd.active');
+let VAPID=store.get('cd.vapid');
+let sel=today(),mode=null,undoFn=null,toastT=null,loaded=S.goals.length>0;
+const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
+const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active)};
+
+// ---------- API ----------
+async function api(method,path,body){
+  const r=await fetch(path,{method,credentials:'same-origin',redirect:'manual',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  if(r.type==='opaqueredirect'||r.status===401){$('login').hidden=false;throw new Error('Sesión caducada')}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&j.error)||('Error '+r.status));
+  return j;
+}
+async function load(){
+  try{
+    const j=await api('GET','/api/state');
+    S.goals=j.goals;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
+    $('sync').textContent='Sincronizado';
+    render();scrollEnd();refreshBell();
+  }catch(e){
+    $('sync').textContent=S.goals.length?'Sin conexión: mostrando lo último guardado':'Sin conexión';
+    if(!S.goals.length&&!loaded){$('board').innerHTML='<p style="margin:0">No se pudo cargar. Comprueba la conexión y vuelve a abrir la app.</p>'}
+  }
+}
+
+function showToast(msg,undo){
+  undoFn=undo||null;$('undo').hidden=!undo;
+  $('tmsg').textContent=msg;$('toast').classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),4500);
+}
+
+// ---------- Cálculos ----------
+function streaks(days){
+  let cur=0;const d=new Date();
+  if(!(days[key(d)]>0))d.setDate(d.getDate()-1);
+  while(days[key(d)]>0){cur++;d.setDate(d.getDate()-1)}
+  const ks=Object.keys(days).filter(k=>days[k]>0).sort();
+  let best=0,run=0,prev=null;
+  for(const k of ks){
+    if(prev){const n=parse(prev);n.setDate(n.getDate()+1);run=key(n)===k?run+1:1}else run=1;
+    best=Math.max(best,run);prev=k;
+  }
+  let m30=0,eff=0;const t=new Date();
+  for(let i=0;i<30;i++){const v=days[key(t)]||0;if(v>0){m30++;eff+=v}t.setDate(t.getDate()-1)}
+  return{cur,best,m30,avg:m30?eff/m30:0};
+}
+function fmt(k,long){const d=parse(k);return long?`${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`:`${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`}
+
+// ---------- Pintar ----------
+function renderTabs(){
+  const g=goal();
+  $('tabs').innerHTML=S.goals.map(x=>`<button class="tab" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${!!g&&x.id===g.id}">${esc(x.name)}</button>`).join('')
+    +(loaded?`<button class="tab add" type="button" id="addGoal">+ Objetivo</button>`:'');
+  let h='';
+  if(mode==='new'||mode==='rename'){
+    const v=mode==='rename'&&g?esc(g.name):'';
+    h=`<form class="inline" id="gform"><input id="gname" maxlength="60" placeholder="Ej.: Estudiar 30 min" value="${v}" aria-label="Nombre del objetivo"><button class="ok" type="submit">${mode==='new'?'Crear':'Guardar'}</button><button type="button" data-x="cancel">Cancelar</button></form>`;
+  }else if(mode==='delete'&&g){
+    h=`<div class="inline"><span>¿Eliminar «${esc(g.name)}» y todo su historial?</span><button class="danger" type="button" data-x="confirmDel">Eliminar</button><button type="button" data-x="cancel">Cancelar</button></div>`;
+  }else if(g){
+    h=`<div class="gact"><label>Recordatorio <input type="time" id="rem" value="${esc(g.reminder||'')}" aria-label="Hora del recordatorio"></label>${g.reminder?'<button type="button" data-x="noRem">Quitar</button>':''}<span>· desde el ${esc(fmt(g.created,true))}</span><button type="button" data-x="rename">Renombrar</button><button class="del" type="button" data-x="delete">Eliminar</button></div>`;
+  }
+  $('gbar').innerHTML=h;
+  if(mode==='new'||mode==='rename'){const i=$('gname');i&&i.focus()}
+}
+
+function renderGraph(){
+  const g=goal();
+  if(!g){
+    if(!loaded)return;
+    $('board').innerHTML=`<div class="empty"><h2>¿Con qué te comprometes?</h2><p>Crea tu primer objetivo y empieza a llenar la cuadrícula hoy.</p><form id="first"><input id="fname" maxlength="60" placeholder="Ej.: Moverme 20 minutos" aria-label="Nombre del objetivo"><button class="ok" type="submit">Empezar</button></form></div>`;
+    $('day').hidden=true;return;
+  }
+  if(!$('graph'))$('board').innerHTML=`<div class="scroller" id="scroller"><div class="graph" id="graph"></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><span>Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más</span></div>`;
+  const t=new Date(),tk=key(t);
+  const start=new Date(t);start.setDate(start.getDate()-((start.getDay()+6)%7)-52*7);
+  let months='',cells='',lastM=-1,yearCount=0;
+  const d=new Date(start);
+  for(let w=0;w<53;w++){
+    const m=d.getMonth();
+    months+=`<span>${(m!==lastM&&d.getDate()<=7)||w===0?MES[m]:''}</span>`;lastM=m;
+    for(let i=0;i<7;i++){
+      const k=key(d),v=g.days[k]||0,fut=k>tk;
+      if(v>0&&!fut)yearCount++;
+      cells+=`<button type="button" class="cell l${v}${fut?' fut':''}${k===sel?' sel':''}${k===tk?' today':''}" data-k="${k}" ${fut?'disabled tabindex="-1"':''} aria-label="${fmt(k)}: ${LV[v]}"></button>`;
+      d.setDate(d.getDate()+1);
+    }
+  }
+  $('graph').innerHTML=`<div></div><div class="months">${months}</div><div class="wd"><span></span><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span></div><div class="cells">${cells}</div>`;
+  $('yearInfo').textContent=`${yearCount} ${yearCount===1?'día cumplido':'días cumplidos'} en el último año`;
+  $('day').hidden=false;
+}
+
+function renderDay(){
+  const g=goal();if(!g)return;
+  const v=g.days[sel]||0,isT=sel===today();
+  $('dayTitle').textContent=isT?'¿Cómo ha ido hoy?':'Corregir día';
+  $('dayWhen').textContent=(isT?'Hoy, ':'')+fmt(sel)+' · '+LV[v];
+  $('lv').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-l="${n}" aria-pressed="${v===n}"><i class="l${n}"></i>${LV[n]}</button>`).join('');
+  $('clear').disabled=!v;$('goToday').hidden=isT;
+  const s=streaks(g.days);
+  $('stats').innerHTML=[
+    [s.cur,s.cur===1?'día de racha':'días de racha',s.cur>0],
+    [s.best,'racha máxima'],
+    [`${s.m30}/30`,'últimos 30 días'],
+    [s.avg?s.avg.toFixed(1):'–','esfuerzo medio (1–4)']
+  ].map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
+}
+
+function render(){
+  const g=goal();
+  if(g)active=g.id;
+  $('title').textContent=g?g.name:'Cuadraditos';
+  renderTabs();renderGraph();renderDay();
+}
+function scrollEnd(){const s=$('scroller');if(s)s.scrollLeft=s.scrollWidth}
+
+// ---------- Acciones ----------
+async function setLevel(n,g=goal(),day=sel,quiet){
+  if(!g)return;
+  const prev=g.days[day]||0;if(prev===n)return;
+  const apply=v=>{if(v)g.days[day]=v;else delete g.days[day];cache();render()};
+  apply(n);
+  try{
+    await api('PUT','/api/days',{goal:g.id,day,level:n});
+    if(!quiet)showToast(n?`${fmt(day)}: ${LV[n]}`:`Marca quitada (${fmt(day)})`,()=>setLevel(prev,g,day,true));
+  }catch(e){apply(prev);showToast('No se ha guardado: '+e.message)}
+}
+async function addGoal(name){
+  name=name.trim();if(!name)return;
+  try{
+    const g=await api('POST','/api/goals',{name,created:today()});
+    S.goals.push(g);active=g.id;sel=today();mode=null;cache();render();scrollEnd();
+    if(!(await pushOn()))showToast('Pon una hora de recordatorio y activa la campana');
+  }catch(e){showToast('No se ha creado: '+e.message)}
+}
+async function patchGoal(g,data,msg){
+  const old={name:g.name,reminder:g.reminder};
+  Object.assign(g,data);mode=null;cache();render();
+  try{await api('PATCH','/api/goals/'+g.id,data);if(msg)showToast(msg)}
+  catch(e){Object.assign(g,old);cache();render();showToast('No se ha guardado: '+e.message)}
+}
+async function deleteGoal(g){
+  try{
+    await api('DELETE','/api/goals/'+g.id);
+    const i=S.goals.indexOf(g);S.goals.splice(i,1);
+    active=S.goals[0]?.id||null;mode=null;sel=today();cache();render();scrollEnd();
+    showToast(`«${g.name}» eliminado`,async()=>{
+      try{await api('POST','/api/goals/'+g.id+'/restore');S.goals.splice(i,0,g);active=g.id;cache();render();scrollEnd()}
+      catch(e){showToast('No se pudo recuperar: '+e.message)}
+    });
+  }catch(e){showToast('No se ha eliminado: '+e.message)}
+}
+
+// ---------- Avisos (Web Push) ----------
+const pushOK=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64bytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function getSub(){const reg=await navigator.serviceWorker.ready;return[reg,await reg.pushManager.getSubscription()]}
+async function pushOn(){
+  if(!pushOK()||Notification.permission!=='granted')return false;
+  try{const[,s]=await getSub();return!!s}catch(e){return false}
+}
+async function saveSub(sub){const j=sub.toJSON();await api('POST','/api/push/subscribe',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})}
+async function refreshBell(){
+  const on=await pushOn();
+  $('bell').classList.toggle('on',on);$('bellOff').style.display=on?'none':'';
+  $('bellDot').hidden=on||!pushOK()||store.get('cd.bellSeen')||!S.goals.some(g=>g.reminder);
+  if(!$('pushCard').hidden)renderPushCard(on);
+}
+function renderPushCard(on){
+  const t=$('pushText'),b=$('pushBtns');
+  if(!pushOK()){t.textContent='Este navegador no admite avisos. Instala la app desde Chrome.';b.innerHTML='';return}
+  if(Notification.permission==='denied'){t.textContent='Bloqueados en los ajustes del móvil: permite las notificaciones de Cuadraditos para activarlos.';b.innerHTML='';return}
+  if(on){
+    const n=S.goals.filter(g=>g.reminder).length;
+    t.textContent=n?`Activados en este móvil. Te aviso a la hora de cada objetivo si ese día aún no lo has marcado (${n} con recordatorio).`:'Activados en este móvil. Pon una hora de recordatorio en cada objetivo.';
+    b.innerHTML='<button type="button" data-p="test">Enviar prueba</button><button type="button" data-p="off">Desactivar</button>';
+  }else{
+    t.textContent='Activa los avisos para recibir el recordatorio diario de cada objetivo en este móvil.';
+    b.innerHTML='<button class="ok" type="button" data-p="on">Activar avisos</button>';
+  }
+}
+async function pushAction(a){
+  try{
+    if(a==='on'){
+      if(await Notification.requestPermission()!=='granted'){showToast('Sin permiso para notificaciones');refreshBell();return}
+      if(!VAPID)await load();
+      const[reg]=await getSub();
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64bytes(VAPID)});
+      await saveSub(sub);showToast('Avisos activados');
+    }else if(a==='off'){
+      const[,sub]=await getSub();
+      if(sub){await api('POST','/api/push/unsubscribe',{endpoint:sub.endpoint});await sub.unsubscribe()}
+      showToast('Avisos desactivados');
+    }else if(a==='test'){
+      const[,sub]=await getSub();
+      if(sub){await saveSub(sub);await api('POST','/api/push/test',{endpoint:sub.endpoint});showToast('Prueba enviada')}
+    }
+  }catch(e){showToast('No se pudo: '+e.message)}
+  refreshBell();
+}
+
+// ---------- Eventos ----------
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){sel=b.dataset.k;render();return}
+  if(b.dataset.l){setLevel(+b.dataset.l);return}
+  if(b.dataset.g){active=b.dataset.g;mode=null;sel=today();cache();render();scrollEnd();return}
+  if(b.dataset.p){pushAction(b.dataset.p);return}
+  if(b.id==='bell'){const c=$('pushCard');c.hidden=!c.hidden;store.set('cd.bellSeen',true);if(!c.hidden)pushOn().then(renderPushCard);refreshBell();return}
+  if(b.id==='relogin'){location.reload();return}
+  if(b.id==='addGoal'){mode='new';renderTabs();return}
+  if(b.id==='clear'){setLevel(0);return}
+  if(b.id==='goToday'){sel=today();render();scrollEnd();return}
+  if(b.id==='undo'&&undoFn){const f=undoFn;undoFn=null;$('toast').classList.remove('on');f();return}
+  const x=b.dataset.x,g=goal();
+  if(x==='cancel'){mode=null;renderTabs()}
+  else if(x==='rename'||x==='delete'){mode=x;renderTabs()}
+  else if(x==='confirmDel'&&g)deleteGoal(g);
+  else if(x==='noRem'&&g)patchGoal(g,{reminder:null},'Recordatorio quitado');
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='rem'){const g=goal();const v=e.target.value||null;if(g&&v!==g.reminder){patchGoal(g,{reminder:v},v?`Te recordaré a las ${v}`:'Recordatorio quitado');pushOn().then(on=>{if(!on&&v)showToast(`Recordatorio a las ${v}. Activa la campana para recibirlo`)})}}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='first')addGoal($('fname').value);
+  else if(e.target.id==='gform'){
+    const v=$('gname').value.trim();if(!v)return;
+    if(mode==='new')addGoal(v);else{const g=goal();if(g)patchGoal(g,{name:v})}
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode){mode=null;renderTabs()}});
+let lastLoad=Date.now();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(sel>today())sel=today();if(Date.now()-lastLoad>30000){lastLoad=Date.now();load()}else render()}});
+
+function openFrom(goalId,day){
+  if(goalId&&S.goals.some(g=>g.id===goalId))active=goalId;
+  if(day&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=today())sel=day;
+  render();scrollEnd();
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{
+    if(e.data?.type==='open')openFrom(e.data.goal,e.data.day);
+    else if(e.data?.type==='refresh')load();
+  });
+}
+
+const q=new URLSearchParams(location.search);
+render();
+if(q.get('goal')){openFrom(q.get('goal'),q.get('day'));history.replaceState(null,'','/')}
+scrollEnd();
+load().then(()=>{if(q.get('goal'))openFrom(q.get('goal'),q.get('day'))});
+// Si el permiso sigue dado, se renueva la suscripción en el servidor (por si cambió)
+if(pushOK()&&Notification.permission==='granted')getSub().then(([,s])=>s&&saveSub(s)).catch(()=>{});
+}
+</script>
+</body>
+</html>
