@@ -183,6 +183,8 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
+// Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
+const VERSION='4';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -200,10 +202,10 @@ async function load(){
   try{
     const j=await api('GET','/api/state');
     S.goals=j.goals;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
-    $('sync').textContent='Sincronizado';
+    $('sync').textContent='Sincronizado · v'+VERSION;
     render();scrollEnd();refreshBell();
   }catch(e){
-    $('sync').textContent=S.goals.length?'Sin conexión: mostrando lo último guardado':'Sin conexión';
+    $('sync').textContent=(S.goals.length?'Sin conexión: mostrando lo último guardado':'Sin conexión')+' · v'+VERSION;
     if(!S.goals.length&&!loaded){$('board').innerHTML='<p style="margin:0">No se pudo cargar. Comprueba la conexión y vuelve a abrir la app.</p>'}
   }
 }
@@ -477,7 +479,7 @@ function goalHTML(){
 <h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>
 <label class="lab" for="gname">Nombre</label>
 <input id="gname" maxlength="60" enterkeyhint="done" placeholder="Ej.: Estudiar 30 min" value="${esc(SH.name)}">
-<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span>Avisarme cada día<small id="remSub">${SH.on?'Solo si no lo has marcado a esa hora':'Sin aviso'}</small></span><i class="knob"></i></button>
+<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span>Avisarme cada día<small id="remSub">${SH.on?'Si a esa hora aún no lo has marcado':'Sin aviso'}</small></span><i class="knob"></i></button>
 <div id="remBox"${SH.on?'':' hidden'}>
 <div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
 <div class="wheels"><div class="band"></div>${wheelHTML('wh','Hora',24,1)}<span class="colon">:</span>${wheelHTML('wm','Minutos',12,5)}</div>
@@ -637,7 +639,7 @@ document.addEventListener('click',e=>{
   if(b.id==='undo'&&toastFn&&!$('toast').dataset.dragged){const f=toastFn;hideToast();f();return}
   if(b.id==='remSw'){
     SH.on=!SH.on;b.setAttribute('aria-checked',SH.on);$('remBox').hidden=!SH.on;
-    $('remSub').textContent=SH.on?'Solo si no lo has marcado a esa hora':'Sin aviso';
+    $('remSub').textContent=SH.on?'Si a esa hora aún no lo has marcado':'Sin aviso';
     if(SH.on)placeWheels();remHint();fitSheet();return;
   }
   const x=b.dataset.x;

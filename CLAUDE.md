@@ -35,8 +35,9 @@ entran siempre por pull request revisada por Edu. El secreto VAPID se conserva e
 Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarlo aparte (MCP de
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
-Si cambia `public/sw.js` o cualquier archivo de la PWA, subir `CACHE` en `sw.js` (`cuadraditos-vN`)
-para que el móvil coja la versión nueva.
+Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
+nueva: `CACHE` en `sw.js` (`cuadraditos-vN`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · vN»)
+y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba.
 
 ## Pruebas
 
