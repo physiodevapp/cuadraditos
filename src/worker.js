@@ -1,7 +1,6 @@
 // Cuadraditos: PWA + API + recordatorios (Web Push) en un único Worker.
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
-import { ASSETS } from './assets.js';
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 
 const APP_VERSION = '1';
@@ -218,22 +217,22 @@ export default {
       catch (e) { console.log('Error en la API', String(e)); return fail('Error del servidor', 500); }
     }
 
-    const a = ASSETS[path];
-    if (!a || req.method !== 'GET') return new Response('No encontrado', { status: 404 });
-    // Fuera de las rutas públicas (manifiesto e iconos), exigir sesión de Access también aquí
+    // Archivos de public/ (Workers static assets). Fuera del manifiesto y los iconos,
+    // se exige sesión de Access también aquí (Access ya la exige antes; esto es por si acaso).
+    if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('No encontrado', { status: 404 });
     if (!PUBLIC_PATHS.has(path) && !(await accessEmail(req, env))) {
       return new Response('Necesitas entrar con tu correo', { status: 401 });
     }
-    const body = a.b64 ? Uint8Array.from(atob(a.body), (c) => c.charCodeAt(0)) : a.body;
-    return new Response(body, {
-      headers: {
-        'Content-Type': a.type,
-        'Cache-Control': PUBLIC_PATHS.has(path) ? 'public, max-age=86400' : 'no-cache',
-        'X-Content-Type-Options': 'nosniff',
-        ...(path === '/index.html' ? { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'" } : {}),
-        ...(path === '/sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
-      },
-    });
+    const res = await env.ASSETS.fetch(req);
+    const out = new Response(res.body, res);
+    out.headers.set('X-Content-Type-Options', 'nosniff');
+    if (PUBLIC_PATHS.has(path)) out.headers.set('Cache-Control', 'public, max-age=86400');
+    else out.headers.set('Cache-Control', 'no-cache');
+    if (path === '/index.html') {
+      out.headers.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'");
+    }
+    if (path === '/sw.js') out.headers.set('Service-Worker-Allowed', '/');
+    return out;
   },
 
   async scheduled(event, env, ctx) {

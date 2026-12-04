@@ -3,8 +3,14 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import assert from 'assert';
 const ROOT = new URL('..', import.meta.url).pathname;
-const W = process.argv[2] || '/tmp/up';
-const worker = (await import(W + '/worker.js')).default;
+const worker = (await import(ROOT + 'src/worker.js')).default;
+// Simula el binding ASSETS de Workers static assets con los archivos de public/
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', png: 'image/png' };
+const ASSETS = { async fetch(req) {
+  let p = new URL(req.url).pathname; if (p === '/') p = '/index.html';
+  try { return new Response(fs.readFileSync(ROOT + 'public' + p), { headers: { 'Content-Type': TYPES[p.split('.').pop()] || 'application/octet-stream' } }); }
+  catch { return new Response('No encontrado', { status: 404 }); }
+} };
 
 const sql = new DatabaseSync(':memory:');
 sql.exec(fs.readFileSync(ROOT + 'schema.sql', 'utf8'));
@@ -34,7 +40,7 @@ async function token(email, aud = AUD) {
 const vk = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
 const vj = await crypto.subtle.exportKey('jwk', vk.privateKey);
 const vapid = { VAPID_PRIVATE_JWK: JSON.stringify({ kty: 'EC', crv: 'P-256', d: vj.d, x: vj.x, y: vj.y }), VAPID_PUBLIC: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', vk.publicKey))) };
-const env = { DB, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, VAPID_SUBJECT: 'https://x', ...vapid };
+const env = { DB, ASSETS, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, VAPID_SUBJECT: 'https://x', ...vapid };
 const pushes = [];
 globalThis.fetch = async (url, o) => {
   if (String(url).includes('/cdn-cgi/access/certs')) return new Response(JSON.stringify({ keys: [jwk] }));

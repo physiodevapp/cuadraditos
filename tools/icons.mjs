@@ -1,4 +1,6 @@
-// Dibuja los iconos PNG (cuadrícula 3x3 de verdes) sin dependencias: se ejecuta al desplegar.
+// Dibuja los iconos PNG de public/ (cuadrícula 3x3 de verdes) sin dependencias.
+// Uso: node tools/icons.mjs  (solo hace falta si cambia el diseño del icono; los PNG van en el repo)
+import { writeFileSync } from 'node:fs';
 const G = [[29, 35, 43], [14, 68, 41], [0, 109, 50], [38, 166, 65], [57, 211, 83]];
 const PAT = [[1, 3, 4], [2, 0, 3], [4, 2, 1]];
 const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -49,12 +51,14 @@ async function icon(S, area, bgR, mono) {
   }
   return png(S, S, px);
 }
-const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
-async function makeIcons() {
-  return {
-    '/icon-192.png': b64(await icon(192, 0.70, 42)),
-    '/icon-512.png': b64(await icon(512, 0.70, 112)),
-    '/icon-maskable-512.png': b64(await icon(512, 0.56, 0)),
-    '/icon-badge.png': b64(await icon(96, 0.84, null, true)),
-  };
+const out = new URL('../public/', import.meta.url);
+const icons = {
+  'icon-192.png': [192, 0.70, 42],
+  'icon-512.png': [512, 0.70, 112],
+  'icon-maskable-512.png': [512, 0.56, 0],
+  'icon-badge.png': [96, 0.84, null, true], // silueta blanca para la barra de estado de Android
+};
+for (const [name, args] of Object.entries(icons)) {
+  writeFileSync(new URL(name, out), await icon(...args));
+  console.log('public/' + name);
 }
