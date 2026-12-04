@@ -72,6 +72,8 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
   Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
+  En «Avisos y tema» el orden es título, Tema, Avisos (texto y botones) y la lista de objetivos; todo
+  fijo salvo la lista, que se desplaza dentro de su recuadro (desde ella no se arrastra la hoja).
 - **Selector de hora**: ruedas con scroll-snap (horas 00–23, minutos de 5 en 5; flechas del teclado
   también). Una hora antigua que no sea múltiplo de 5 se conserva mientras no se toquen las ruedas.
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
