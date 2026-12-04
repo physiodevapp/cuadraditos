@@ -196,7 +196,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='9';
+const VERSION='10';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -222,9 +222,15 @@ async function load(){
   }
 }
 
-// Versión nueva en el servidor: «· ● Actualizar» junto a la versión, abajo. Sin avisos
-// flotantes: si no se pulsa, la app se pone al día sola la próxima vez que se abra.
-function checkVersion(v){$('upd').hidden=!(v&&+v>+VERSION)}
+// Versión nueva en el servidor: aviso flotante de 5 s (una vez por apertura, sin tapar otro
+// aviso) y «· ● Actualizar» junto a la versión, abajo, que se queda hasta actualizar.
+// Si no se pulsa, la app se pone al día sola la próxima vez que se abra.
+let updAsked=false;
+function checkVersion(v){
+  const nueva=!!(v&&+v>+VERSION);$('upd').hidden=!nueva;
+  if(!nueva||updAsked||$('toast').classList.contains('on'))return;
+  updAsked=true;showToast('Hay una versión nueva',()=>location.reload(),'Actualizar');
+}
 
 // Aviso abajo, con una acción opcional (por defecto «Deshacer»)
 // keep: no desaparece solo (solo con el botón o deslizándolo)
