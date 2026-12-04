@@ -1,0 +1,13 @@
+{
+  "name": "cuadraditos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --no-warnings tests/api.test.mjs",
+    "icons": "node tools/icons.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

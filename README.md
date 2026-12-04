@@ -39,24 +39,19 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
 ## Pruebas
 
 ```sh
-./tests/run.sh
+npm install
+npm test
 ```
 
-Genera el código de despliegue, lo «despliega» en `/tmp/up` y prueba la API, Access (firma, audiencia),
-los recordatorios (solo si no está marcado, una vez al día) y el cifrado de los avisos, con D1
-simulado en `node:sqlite`.
+Prueban la API, Access (firma y audiencia), los recordatorios (solo si no está marcado, una vez al día)
+y el cifrado de los avisos, con D1 simulado en `node:sqlite`.
 
 ## Desplegar
 
-Sin entorno local: con el MCP de Cloudflare desde Claude.
+**Workers Builds**: cada fusión en `main` despliega sola (`npx wrangler deploy` con `wrangler.jsonc`).
+El secreto `VAPID_PRIVATE_JWK` vive solo en Cloudflare y se conserva entre despliegues.
 
-1. `python tools/deploy_script.py` genera el código para la herramienta `execute` (sube `worker.js`,
-   `push.js` y `assets.js`, que se monta allí con `public/` y los iconos dibujados por
-   `tools/icons.js`). Comprueba sumas SHA-256 antes de subir y conserva el secreto VAPID.
-2. Recursos ya creados (no repetir): D1 `cuadraditos` (`39cfae9b-…`), apps de Access «Cuadraditos»
-   y «Cuadraditos - manifiesto e iconos (públicos)», dominio `cuadraditos.edugamboa.com`, cron `*/5 * * * *`.
-3. Si cambia `sw.js`, subir `CACHE` (`cuadraditos-vN`) para que el móvil coja la versión nueva.
+Recursos ya creados: D1 `cuadraditos`, apps de Access «Cuadraditos» y «Cuadraditos - manifiesto e iconos
+(públicos)», dominio `cuadraditos.edugamboa.com`. Los iconos de `public/` se regeneran con `npm run icons`.
 
-## Pendiente
-
-- Revisar el diseño con Edu.
+Contexto completo y pautas de diseño en [`CLAUDE.md`](CLAUDE.md).
