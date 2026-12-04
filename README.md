@@ -49,6 +49,7 @@ y el cifrado de los avisos, con D1 simulado en `node:sqlite`.
 ## Desplegar
 
 **Workers Builds**: cada fusión en `main` despliega sola (`npx wrangler deploy` con `wrangler.jsonc`).
+Configuración en Cloudflare: Build command vacío, sin Preview builds, Path `/`.
 El secreto `VAPID_PRIVATE_JWK` vive solo en Cloudflare y se conserva entre despliegues.
 
 Recursos ya creados: D1 `cuadraditos`, apps de Access «Cuadraditos» y «Cuadraditos - manifiesto e iconos
