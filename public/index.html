@@ -147,7 +147,7 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 <div class="wrap" id="main">
 <header>
   <h1 id="title">Cuadraditos</h1>
-  <button class="bell" id="bell" type="button" aria-label="Avisos y ajustes">
+  <button class="bell" id="bell" type="button" aria-label="Avisos y tema">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line id="bellOff" x1="3" y1="3" x2="21" y2="21"/></svg>
     <span class="dot" id="bellDot" hidden></span>
   </button>
@@ -191,7 +191,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='7';
+const VERSION='8';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -491,7 +491,7 @@ function pushHTML(){
   const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
   const th=store.get('cd.theme')||'auto';
   const seg=[['auto','Sistema'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<button type="button" role="radio" data-theme="${v}" aria-checked="${th===v}">${l}</button>`).join('');
-  return `<h2 id="shTitle">Ajustes</h2><p class="lab2" style="margin-top:4px">Avisos</p><p class="sub" style="margin-top:0">${t}</p>${list}${btns}<p class="lab2" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div>`;
+  return `<h2 id="shTitle">Avisos y tema</h2><p class="sub">${t}</p>${list}${btns}<p class="lab2" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div>`;
 }
 function goalHTML(){
   const g=byId(SH.goalId);
