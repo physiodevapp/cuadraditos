@@ -24,7 +24,12 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
   existe como secreto del Worker (`VAPID_PRIVATE_JWK`); se generó dentro de Cloudflare.
 - **Recordatorios**: cada 5 minutos el cron mira los objetivos cuya hora ya ha llegado hoy (hora de
   Madrid) y, si ese día aún no está marcado, avisa una sola vez. Solo dentro de la hora siguiente a
-  la elegida. El aviso trae «Hecho» (marca Normal sin abrir la app) y «Elegir esfuerzo».
+  la elegida. El aviso trae «Hecho» (marca Cumplido sin abrir la app) y «Elegir esfuerzo».
+- **IA** (`src/ai.js`, API de Anthropic con `@anthropic-ai/sdk`, modelo `claude-haiku-5-5`): «✨ Sugerir»
+  propone alternativas para el plan B y, al renombrar un objetivo, se comprueba que siga siendo el mismo
+  propósito (si no, 409 y la app ofrece crearlo como objetivo nuevo). Solo se envían el nombre, la forma
+  habitual y las alternativas; nunca el correo ni los días. Clave: secreto `ANTHROPIC_API_KEY` del Worker.
+  Sin clave o si la API falla, «Sugerir» no está disponible y el cambio de nombre se permite.
 - **D1** (`schema.sql`): `goals`, `days` (un registro por día marcado), `subs` (un móvil por fila),
   `accounts` (huecos ganados). Cambios para la base ya creada en `migrations/`.
 
@@ -34,9 +39,10 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
 |---|---|---|
 | GET | `/api/state` | Objetivos con sus días `{goals:[{id,name,created,reminder,per_week,habit_since,days:{"AAAA-MM-DD":1-4}}], plan, earned, vapid}` |
 | POST | `/api/goals` `{name, per_week?}` | Crear objetivo (409 si no hay hueco libre) |
-| PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, usual?, alts?: [máx. 4], reminder?: "HH:MM"\|null}` | Renombrar / días por semana / hora del recordatorio |
+| PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, usual?, alts?: [máx. 4], reminder?: "HH:MM"\|null}` | Renombrar (409 `{verdict}` si parece otro objetivo) / días por semana / plan B / hora del recordatorio |
 | DELETE | `/api/goals/<id>` · POST `/api/goals/<id>/restore` | Eliminar (recuperable) / deshacer |
 | PUT | `/api/days` `{goal, day, level, how?}` | Marcar un día (0 = quitar; `how` = alternativa del plan B, null = la habitual). No admite días futuros |
+| POST | `/api/suggest` `{name, usual?, alts?}` | Alternativas sugeridas por la IA `{suggestions}` (503 sin clave, 502 si falla) |
 | POST | `/api/push/subscribe` · `unsubscribe` · `test` | Avisos en este móvil |
 
 ## Pruebas
@@ -47,14 +53,14 @@ npm test
 ```
 
 Prueban la API, Access (firma y audiencia), los recordatorios (solo si no está marcado, una vez al día)
-y el cifrado de los avisos, con D1 simulado en `node:sqlite`.
+el cifrado de los avisos y la IA (API de Anthropic simulada), con D1 simulado en `node:sqlite`.
 
 ## Desplegar
 
 **Workers Builds**: cada fusión en `main` despliega sola (`npx wrangler deploy` con `wrangler.jsonc`).
 Configuración en Cloudflare: Build command vacío, sin Preview builds, Path `/`. La app de GitHub
 «Cloudflare Workers and Pages» necesita acceso a este repo; si no, los commits no lanzan el build.
-El secreto `VAPID_PRIVATE_JWK` vive solo en Cloudflare y se conserva entre despliegues.
+Los secretos `VAPID_PRIVATE_JWK` y `ANTHROPIC_API_KEY` viven solo en Cloudflare y se conservan entre despliegues.
 
 Recursos ya creados: D1 `cuadraditos`, apps de Access «Cuadraditos» y «Cuadraditos - manifiesto e iconos
 (públicos)», dominio `cuadraditos.edugamboa.com`. Los iconos de `public/` se regeneran con `npm run icons`.

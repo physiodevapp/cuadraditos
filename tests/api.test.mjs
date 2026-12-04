@@ -42,9 +42,24 @@ const vj = await crypto.subtle.exportKey('jwk', vk.privateKey);
 const vapid = { VAPID_PRIVATE_JWK: JSON.stringify({ kty: 'EC', crv: 'P-256', d: vj.d, x: vj.x, y: vj.y }), VAPID_PUBLIC: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', vk.publicKey))) };
 const env = { DB, ASSETS, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, VAPID_SUBJECT: 'https://x', ...vapid };
 const pushes = [];
+const claudeCalls = []; let claudeDown = false;
 globalThis.fetch = async (url, o) => {
   if (String(url).includes('/cdn-cgi/access/certs')) return new Response(JSON.stringify({ keys: [jwk] }));
   if (String(url).startsWith('https://fcm.googleapis.com/')) { pushes.push({ url, o }); return new Response('', { status: 201 }); }
+  // API de Anthropic simulada: sugerencias y juicio de cambios de nombre
+  if (String(url).startsWith('https://api.anthropic.com/v1/messages')) {
+    const req = url instanceof Request ? url : new Request(url, o);
+    const body = await req.json();
+    claudeCalls.push({ body, key: req.headers.get('x-api-key') || req.headers.get('authorization')?.replace(/^Bearer /, '') });
+    if (claudeDown) return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }), { status: 529 });
+    const data = JSON.parse(body.messages[0].content.replace(/<\/?datos>/g, ''));
+    const out = 'nombre_nuevo' in data
+      ? { same: !/sentadillas/i.test(data.nombre_nuevo), reason: 'Es fuerza, no cardio.' }
+      : { suggestions: ['Comba', 'comba', 'Marcha en el sitio.', 'Elíptica', 'Escaleras', 'Remo'] };
+    return new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: body.model,
+      content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'Content-Type': 'application/json' } });
+  }
   throw new Error('fetch inesperado ' + url);
 };
 const call = async (method, path, body, email = 'edu@x.com', tok) => {
@@ -189,6 +204,38 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
   assert.equal(g.hows[today], undefined);
   await call('PUT', '/api/days', { goal: id, day: today, level: 0 });
+}
+
+// ---------- IA: sugerir alternativas y juzgar cambios de nombre ----------
+{
+  const id = (await call('GET', '/api/state')).j.goals[0].id;
+  await call('PATCH', '/api/goals/' + id, { name: 'Cardio 30 min', usual: 'Bici', alts: ['Marcha en el sitio'] }); // sin clave: sin juicio
+  assert.equal(claudeCalls.length, 0);
+  assert.equal((await call('POST', '/api/suggest', { name: 'Cardio 30 min' })).status, 503, 'sin clave');
+  env.ANTHROPIC_API_KEY = 'sk-prueba';
+  r = await call('POST', '/api/suggest', { name: 'Cardio 30 min', usual: 'Bici', alts: ['Marcha en el sitio'] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.j.suggestions, ['Comba', 'Elíptica', 'Escaleras', 'Remo'], 'sin repetidas, sin las que ya tiene, máx. 4');
+  const c = claudeCalls.at(-1);
+  assert.equal(c.key, 'sk-prueba'); assert.equal(c.body.model, 'claude-haiku-5-5');
+  assert.ok(!JSON.stringify(c.body).includes('edu@x.com'), 'no se envía el correo');
+  assert.equal((await call('POST', '/api/suggest', { name: '' })).status, 400);
+  // Renombrar con el mismo propósito: se guarda
+  assert.equal((await call('PATCH', '/api/goals/' + id, { name: 'Cardio 40 min' })).status, 200);
+  // Cambio mínimo (mayúsculas): no se consulta a la IA
+  let n = claudeCalls.length;
+  assert.equal((await call('PATCH', '/api/goals/' + id, { name: 'cardio 40 MIN' })).status, 200);
+  assert.equal(claudeCalls.length, n);
+  // Otro propósito: 409 con el motivo y no cambia nada (ni lo que venía en la misma petición)
+  r = await call('PATCH', '/api/goals/' + id, { name: 'Sentadillas', per_week: 4 });
+  assert.equal(r.status, 409); assert.equal(r.j.verdict.same, false); assert.ok(r.j.verdict.reason);
+  let g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
+  assert.equal(g.name, 'cardio 40 MIN'); assert.notEqual(g.per_week, 4);
+  // Si la IA falla, el cambio se permite; la sugerencia da error
+  claudeDown = true;
+  assert.equal((await call('PATCH', '/api/goals/' + id, { name: 'Sentadillas' })).status, 200);
+  assert.equal((await call('POST', '/api/suggest', { name: 'Cardio' })).status, 502);
+  claudeDown = false; delete env.ANTHROPIC_API_KEY;
 }
 
 // Versión: la misma en la app, el service worker y el Worker

@@ -3,8 +3,9 @@
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday } from './rules.js';
+import { suggestAlternatives, judgeRename, sameText } from './ai.js';
 
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -160,6 +161,14 @@ async function api(req, env, url, owner) {
       if ('name' in b) {
         const name = String(b.name || '').trim().slice(0, 60);
         if (!name) return fail('Falta el nombre');
+        // Cambio de nombre: la IA juzga si mantiene el propósito (si no, se ofrece crearlo como nuevo).
+        // Si la IA no está disponible o falla, se permite el cambio.
+        if (!sameText(name, g.name) && env.ANTHROPIC_API_KEY) {
+          let v = null;
+          try { v = await judgeRename(env, { from: g.name, to: name, usual: 'usual' in b ? short(b.usual) : g.usual, alts: cleanAlts(b.alts) || parseAlts(g.alts) }); }
+          catch (e) { console.log('No se pudo juzgar el cambio de nombre', String(e)); }
+          if (v && !v.same) return json({ error: 'Parece otro objetivo', verdict: v }, 409);
+        }
         await env.DB.prepare('UPDATE goals SET name = ?2 WHERE id = ?1').bind(g.id, name).run();
       }
       if ('usual' in b) {
@@ -184,6 +193,17 @@ async function api(req, env, url, owner) {
       }
       return json({ ok: true });
     }
+  }
+
+  if (path === '/api/suggest' && m === 'POST') {
+    if (!env.ANTHROPIC_API_KEY) return fail('Las sugerencias no están configuradas', 503);
+    const b = await readBody(req);
+    const name = String(b?.name || '').trim().slice(0, 60);
+    if (!name) return fail('Falta el nombre');
+    const alts = cleanAlts(b?.alts ?? []);
+    if (!alts) return fail(`Como mucho ${MAX_ALTS} alternativas`);
+    try { return json({ suggestions: await suggestAlternatives(env, { name, usual: short(b?.usual) || null, alts }) }); }
+    catch (e) { console.log('No se pudo sugerir', String(e)); return fail('No se pudo sugerir ahora', 502); }
   }
 
   if (path === '/api/days' && m === 'PUT') {
