@@ -34,9 +34,9 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
 |---|---|---|
 | GET | `/api/state` | Objetivos con sus días `{goals:[{id,name,created,reminder,per_week,habit_since,days:{"AAAA-MM-DD":1-4}}], plan, earned, vapid}` |
 | POST | `/api/goals` `{name, per_week?}` | Crear objetivo (409 si no hay hueco libre) |
-| PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, reminder?: "HH:MM"\|null}` | Renombrar / días por semana / hora del recordatorio |
+| PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, usual?, alts?: [máx. 4], reminder?: "HH:MM"\|null}` | Renombrar / días por semana / hora del recordatorio |
 | DELETE | `/api/goals/<id>` · POST `/api/goals/<id>/restore` | Eliminar (recuperable) / deshacer |
-| PUT | `/api/days` `{goal, day, level}` | Marcar un día (0 = quitar). No admite días futuros |
+| PUT | `/api/days` `{goal, day, level, how?}` | Marcar un día (0 = quitar; `how` = alternativa del plan B, null = la habitual). No admite días futuros |
 | POST | `/api/push/subscribe` · `unsubscribe` · `test` | Avisos en este móvil |
 
 ## Pruebas

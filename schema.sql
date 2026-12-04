@@ -8,13 +8,16 @@ CREATE TABLE IF NOT EXISTS goals (
   sort INTEGER NOT NULL DEFAULT 0,
   deleted_at INTEGER,
   per_week INTEGER NOT NULL DEFAULT 7,  -- días por semana (1–7), los que se quiera
-  habit_since TEXT                      -- fecha en que pasó a hábito; NULL = objetivo
+  habit_since TEXT,                     -- fecha en que pasó a hábito; NULL = objetivo
+  usual TEXT,                           -- plan B: forma habitual (p. ej. «bici»)
+  alts TEXT                             -- plan B: alternativas que también valen (JSON, máx. 4)
 );
 CREATE INDEX IF NOT EXISTS goals_owner ON goals (owner);
 CREATE TABLE IF NOT EXISTS days (
   goal_id TEXT NOT NULL,
   day TEXT NOT NULL,
   level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 4),
+  how TEXT,                             -- alternativa con la que se hizo; NULL = la forma habitual
   PRIMARY KEY (goal_id, day)
 );
 CREATE TABLE IF NOT EXISTS subs (
