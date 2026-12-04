@@ -184,7 +184,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='4';
+const VERSION='5';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -201,7 +201,7 @@ async function api(method,path,body){
 async function load(){
   try{
     const j=await api('GET','/api/state');
-    S.goals=j.goals;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
+    S.goals=j.goals;VAPID=j.vapid;checkVersion(j.version);store.set('cd.vapid',VAPID);loaded=true;cache();
     $('sync').textContent='Sincronizado · v'+VERSION;
     render();scrollEnd();refreshBell();
   }catch(e){
@@ -210,13 +210,23 @@ async function load(){
   }
 }
 
+// Versión nueva en el servidor: aviso que se queda hasta que se actualiza o se desliza.
+// Si se descarta, no vuelve a salir hasta que se abra la app de nuevo.
+let updAsked=false;
+function checkVersion(v){
+  if(updAsked||!v||+v<=+VERSION||$('toast').classList.contains('on'))return;
+  updAsked=true;showToast('Hay una versión nueva',()=>location.reload(),'Actualizar',true);
+}
+
 // Aviso abajo, con una acción opcional (por defecto «Deshacer»)
-function showToast(msg,fn,label='Deshacer'){
+// keep: no desaparece solo (solo con el botón o deslizándolo)
+function showToast(msg,fn,label='Deshacer',keep=false){
   const t=$('toast');t.classList.remove('out','drag');t.style.removeProperty('--dx');
   toastFn=fn||null;$('undo').hidden=!fn;$('undo').textContent=label;
   $('tmsg').textContent=msg;$('toast').classList.add('on');
-  toastWait=fn?5000:3500;clearTimeout(toastT);toastT=setTimeout(hideToast,toastWait);
+  toastWait=keep?0:fn?5000:3500;armToast();
 }
+function armToast(){clearTimeout(toastT);if(toastWait)toastT=setTimeout(hideToast,toastWait)}
 function hideToast(){clearTimeout(toastT);$('toast').classList.remove('on');toastFn=null}
 // Deslizar el aviso a un lado lo descarta (pasado un tercio o con gesto rápido); si no, rebota.
 // Descartarlo no deshace nada: solo se pierde la opción de «Deshacer».
@@ -230,20 +240,20 @@ let toastWait=3500,TD=null;
   t.addEventListener('pointermove',e=>{
     if(!TD||e.pointerId!==TD.id)return;
     const dx=e.clientX-TD.x;
-    if(!TD.on){if(Math.abs(dx)<8)return;if(Math.abs(e.clientY-TD.y)>Math.abs(dx)){TD=null;toastT=setTimeout(hideToast,toastWait);return}
+    if(!TD.on){if(Math.abs(dx)<8)return;if(Math.abs(e.clientY-TD.y)>Math.abs(dx)){TD=null;armToast();return}
       TD.on=true;t.classList.add('drag');t.setPointerCapture(e.pointerId)}
     TD.dx=dx;t.style.setProperty('--dx',dx+'px');t.style.opacity=Math.max(.2,1-Math.abs(dx)/t.offsetWidth);
   });
   const end=e=>{
     if(!TD||e.pointerId!==TD.id)return;
     const d=TD;TD=null;t.classList.remove('drag');t.style.opacity='';
-    if(!d.on){toastT=setTimeout(hideToast,toastWait);return}
+    if(!d.on){armToast();return}
     t.dataset.dragged='1';setTimeout(()=>delete t.dataset.dragged,0);
     const v=Math.abs(d.dx)/(performance.now()-d.t);
     if(e.type!=='pointercancel'&&(Math.abs(d.dx)>t.offsetWidth/3||v>.6)){
       t.classList.add('out');t.style.setProperty('--dx',(d.dx>0?1:-1)*innerWidth+'px');toastFn=null;
       setTimeout(()=>{t.classList.remove('on','out');t.style.removeProperty('--dx')},220);
-    }else{t.style.removeProperty('--dx');toastT=setTimeout(hideToast,toastWait)}
+    }else{t.style.removeProperty('--dx');armToast()}
   };
   t.addEventListener('pointerup',end);t.addEventListener('pointercancel',end);
 })();
