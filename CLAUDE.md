@@ -65,7 +65,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 
 ## Cómo está hecha la interfaz (rediseño del 04-12)
 
-- **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: ajustes (campana: avisos y tema
+- **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: «Avisos y tema» (campana: avisos y tema
   Sistema/Claro/Oscuro, guardado en el móvil como `cd.theme` y aplicado en `<head>` sin parpadeo), objetivo (tocar la
   pestaña activa, con «⋯»; el «+» redondo fijo al principio de la fila de pestañas abre la misma hoja vacía) y confirmación de borrado.
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
