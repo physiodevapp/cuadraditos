@@ -63,7 +63,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 ## Cómo está hecha la interfaz (rediseño del 04-12)
 
 - **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: avisos (campana), objetivo (tocar la
-  pestaña activa, con «⋯»; «+ Objetivo» abre la misma hoja vacía) y confirmación de borrado.
+  pestaña activa, con «⋯»; el «+» redondo fijo al principio de la fila de pestañas abre la misma hoja vacía) y confirmación de borrado.
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
   Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
@@ -72,4 +72,6 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
   que el desplazamiento (que encaja semana a semana) deje siempre columnas completas. Los nombres de
   mes solo se ven si caben enteros en lo visible (`updateMonths()`).
+- **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
+  gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.
