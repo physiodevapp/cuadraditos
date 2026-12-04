@@ -4,7 +4,7 @@
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday } from './rules.js';
 
-const APP_VERSION = '12';
+const APP_VERSION = '13';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -76,13 +76,18 @@ const NO_ADD = {
 async function ownerState(env, owner) {
   const today = madridNow().date;
   const goals = (await env.DB.prepare(
-    'SELECT id, name, created, reminder, per_week, habit_since FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
+    'SELECT id, name, created, reminder, per_week, habit_since, usual, alts FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
   ).bind(owner).all()).results;
   const days = (await env.DB.prepare(
-    'SELECT d.goal_id, d.day, d.level FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL'
+    'SELECT d.goal_id, d.day, d.level, d.how FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL'
   ).bind(owner).all()).results;
-  const byGoal = Object.fromEntries(goals.map((g) => [g.id, (g.days = {})]));
-  for (const d of days) if (byGoal[d.goal_id]) byGoal[d.goal_id][d.day] = d.level;
+  const byId = Object.fromEntries(goals.map((g) => [g.id, g]));
+  for (const g of goals) { g.days = {}; g.hows = {}; g.alts = parseAlts(g.alts); }
+  for (const d of days) {
+    const g = byId[d.goal_id]; if (!g) continue;
+    g.days[d.day] = d.level;
+    if (d.how) g.hows[d.day] = d.how;
+  }
   const acc = await env.DB.prepare('SELECT slots, slot_at FROM accounts WHERE owner = ?1').bind(owner).first();
   const ev = evaluate(goals, acc, today);
   for (const [id, since] of Object.entries(ev.habits)) {
@@ -94,6 +99,17 @@ async function ownerState(env, owner) {
       .bind(owner, ev.acc.slots, ev.acc.slot_at).run();
   }
   return { goals, plan: ev.plan, earned: ev.earned };
+}
+
+// Plan B: forma habitual (texto corto o null) y hasta 4 alternativas que también valen
+const MAX_ALTS = 4;
+const short = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+function parseAlts(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function cleanAlts(v) {
+  if (!Array.isArray(v) || v.length > MAX_ALTS) return null;
+  const out = [];
+  for (const x of v) { const t = short(x); if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t); }
+  return out;
 }
 
 async function readBody(req) {
@@ -115,13 +131,16 @@ async function api(req, env, url, owner) {
     if (!name) return fail('Falta el nombre');
     const perWeek = b?.per_week ?? 7;
     if (!validPerWeek(perWeek)) return fail('Días por semana no válidos');
+    const usual = short(b?.usual) || null;
+    const alts = cleanAlts(b?.alts ?? []);
+    if (!alts) return fail(`Como mucho ${MAX_ALTS} alternativas`);
     const { plan } = await ownerState(env, owner);
     if (!plan.canAdd) return json({ error: NO_ADD[plan.reason], plan }, 409);
     const id = 'g' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
     const created = DAY_RE.test(b?.created || '') ? b.created : madridNow().date;
-    await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort, per_week) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
-      .bind(id, owner, name, created, Date.now(), perWeek).run();
-    return json({ id, name, created, reminder: null, per_week: perWeek, habit_since: null, days: {} }, 201);
+    await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort, per_week, usual, alts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
+      .bind(id, owner, name, created, Date.now(), perWeek, usual, JSON.stringify(alts)).run();
+    return json({ id, name, created, reminder: null, per_week: perWeek, habit_since: null, usual, alts, days: {}, hows: {} }, 201);
   }
 
   const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
@@ -142,6 +161,14 @@ async function api(req, env, url, owner) {
         const name = String(b.name || '').trim().slice(0, 60);
         if (!name) return fail('Falta el nombre');
         await env.DB.prepare('UPDATE goals SET name = ?2 WHERE id = ?1').bind(g.id, name).run();
+      }
+      if ('usual' in b) {
+        await env.DB.prepare('UPDATE goals SET usual = ?2 WHERE id = ?1').bind(g.id, short(b.usual) || null).run();
+      }
+      if ('alts' in b) {
+        const alts = cleanAlts(b.alts);
+        if (!alts) return fail(`Como mucho ${MAX_ALTS} alternativas`);
+        await env.DB.prepare('UPDATE goals SET alts = ?2 WHERE id = ?1').bind(g.id, JSON.stringify(alts)).run();
       }
       if ('per_week' in b) {
         if (!validPerWeek(b.per_week)) return fail('Días por semana no válidos');
@@ -166,7 +193,15 @@ async function api(req, env, url, owner) {
     if (b.day > madridNow().date) return fail('Ese día aún no ha llegado');
     const g = await ownGoal(env, owner, String(b.goal || ''));
     if (!g || g.deleted_at) return fail('No existe', 404);
+    // how: con qué alternativa se hizo (null = la forma habitual). Sin how, se conserva la que hubiera.
+    let how = null;
+    if (b.how != null) {
+      how = short(b.how);
+      if (!parseAlts(g.alts).includes(how)) return fail('Esa alternativa no está en el plan B');
+    }
     if (level === 0) await env.DB.prepare('DELETE FROM days WHERE goal_id = ?1 AND day = ?2').bind(g.id, b.day).run();
+    else if ('how' in b) await env.DB.prepare('INSERT INTO days (goal_id, day, level, how) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (goal_id, day) DO UPDATE SET level = excluded.level, how = excluded.how')
+      .bind(g.id, b.day, level, how).run();
     else await env.DB.prepare('INSERT INTO days (goal_id, day, level) VALUES (?1, ?2, ?3) ON CONFLICT (goal_id, day) DO UPDATE SET level = excluded.level')
       .bind(g.id, b.day, level).run();
     return json({ ok: true });

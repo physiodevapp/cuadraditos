@@ -173,6 +173,24 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(r.j.goals.find((x) => x.id === bici.id).habit_since, null); assert.equal(r.j.plan.used, 3);
 }
 
+// ---------- Plan B: forma habitual, alternativas y con cuál se hizo cada día ----------
+{
+  const id = (await call('GET', '/api/state')).j.goals[0].id;
+  assert.equal((await call('PATCH', '/api/goals/' + id, { alts: ['a', 'b', 'c', 'd', 'e'] })).status, 400);
+  assert.equal((await call('PATCH', '/api/goals/' + id, { usual: '  Bici ', alts: ['Marcha  en el sitio', 'comba', 'Comba', ' '] })).status, 200);
+  let g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
+  assert.equal(g.usual, 'Bici'); assert.deepEqual(g.alts, ['Marcha en el sitio', 'comba']);
+  assert.equal((await call('PUT', '/api/days', { goal: id, day: today, level: 3, how: 'sentadillas' })).status, 400);
+  assert.equal((await call('PUT', '/api/days', { goal: id, day: today, level: 3, how: 'comba' })).status, 200);
+  assert.equal((await call('PUT', '/api/days', { goal: id, day: today, level: 4 })).status, 200); // sin how: se conserva
+  g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
+  assert.equal(g.days[today], 4); assert.equal(g.hows[today], 'comba');
+  assert.equal((await call('PUT', '/api/days', { goal: id, day: today, level: 4, how: null })).status, 200);
+  g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
+  assert.equal(g.hows[today], undefined);
+  await call('PUT', '/api/days', { goal: id, day: today, level: 0 });
+}
+
 // Versión: la misma en la app, el service worker y el Worker
 {
   const app = fs.readFileSync(ROOT + 'public/index.html', 'utf8').match(/const VERSION='(\d+)'/)[1];

@@ -3,7 +3,8 @@
 Proyecto personal de Edu (GitHub: physiodevapp). Seguimiento diario de objetivos con la cuadrícula
 verde de GitHub: un cuadrado por día hecho, más verde cuanto más de lo previsto (1 Lo mínimo,
 2 A medias, 3 Cumplido, 4 De más; se consulta tocando la leyenda «Menos … Más»). Varios objetivos,
-cada uno con N días por semana (1–7, los que se quiera) y su recordatorio por Web Push.
+cada uno con N días por semana (1–7, los que se quiera), su recordatorio por Web Push y un plan B:
+forma habitual («bici») y hasta 4 alternativas que también valen («marcha en el sitio»).
 
 Edu trabaja desde el móvil (Android) con pantalla externa y teclado, sin entorno local: todo debe
 poder hacerse desde el navegador. Se escribe en español (código comentado en español, textos de la
@@ -19,8 +20,8 @@ app en español de España, 24 h).
   `PUBLIC_PATHS` del Worker y a esa app de Access.** `workers.dev` desactivado.
 - El Worker comprueba la firma del token de Access (`Cf-Access-Jwt-Assertion`, RS256 con las claves
   de `ACCESS_TEAM`) en cada petición; el correo del token es el dueño de los datos.
-- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week` y `habit_since`), `days` (`level` 1–4;
-  0 = sin fila), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
+- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `habit_since`, `usual` y `alts` en JSON),
+  `days` (`level` 1–4, 0 = sin fila; `how` = alternativa usada, NULL = la habitual), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
   Los objetivos se borran con `deleted_at` (recuperables con «Deshacer»).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
   secreto `VAPID_PRIVATE_JWK` del Worker (generada dentro de Cloudflare; nunca en el repo).
@@ -89,6 +90,13 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
   que el desplazamiento (que encaja semana a semana) deje siempre columnas completas. Los nombres de
   mes solo se ven si caben enteros en lo visible (`updateMonths()`).
+  En objetivos de menos de 7 días por semana, cada semana cumplida lleva detrás un fondo verde tenue
+  (`.wk.met`) y la leyenda dice «N semanas cumplidas». Tocar el nombre del nivel del día (o la leyenda)
+  abre «¿Qué significa cada color?», con el nivel de ese día resaltado.
+- **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
+  alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
+  tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
+  sube «¿Cómo lo has hecho?». «Hecho» desde el aviso cuenta como la forma habitual.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.
