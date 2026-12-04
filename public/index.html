@@ -64,6 +64,16 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .legend{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:6px;white-space:nowrap}
 .legend .sw{display:inline-flex;gap:3px;vertical-align:middle;margin:0 6px}
 .legend .sw i{width:11px;height:11px;border-radius:3px;display:block}
+/* Leyenda tocable: abre el significado de cada color. Área táctil de 44 px con márgenes negativos */
+.lgb{display:inline-flex;align-items:center;min-height:44px;margin:-12px -10px -12px 0;padding:0 10px 0 8px;border:0;background:transparent;font-size:13px;color:var(--mute)}
+.lgb svg{width:16px;height:16px;margin-left:6px}
+.lvl{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lvl div{display:flex;gap:14px;align-items:flex-start;padding:12px 14px}
+.lvl div+div{border-top:1px solid var(--line)}
+.lvl i{flex:none;width:28px;height:28px;border-radius:6px;margin-top:2px}
+.lvl p{margin:0;color:var(--mute);font-size:15px;line-height:1.35}
+.lvl b{display:block;color:var(--ink);font-size:16px;font-weight:600}
+.note{color:var(--mute);font-size:14px;margin:12px 2px 0}
 .empty{padding:28px 6px;text-align:center}
 .empty h2{font-size:24px;margin:0 0 6px}
 .empty p{color:var(--mute);margin:0 0 16px}
@@ -76,7 +86,7 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .dacts{display:flex;gap:6px;flex:none}
 .dacts button{background:transparent;font-size:14px;padding:0 12px}
 .lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.lv button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 6px;min-height:80px;font-weight:600;font-size:14px;background:var(--bg);transition:transform .12s}
+.lv button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 2px;white-space:nowrap;letter-spacing:-.01em;min-height:80px;font-weight:600;font-size:14px;background:var(--bg);transition:transform .12s}
 .lv button i{width:28px;height:28px;border-radius:6px;display:block}
 .lv button[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
 .lv button:active{transform:scale(.96)}
@@ -186,7 +196,9 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
 <script>
 {
-const LV=['Sin marcar','Poco','Normal','Bien','A tope'];
+const LV=['Sin marcar','Lo mínimo','A medias','Cumplido','De más'];
+// Qué significa cada nivel (se consulta tocando la leyenda «Menos … Más»)
+const LVD=['','Algo, solo para no romper la cadena.','Una parte importante, pero no todo.','Lo que te habías propuesto.','Más de lo previsto. Si pasa a menudo, quizá toca subir el objetivo.'];
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIA=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const WEEKS=53,PAD=3,IH=44;
@@ -352,7 +364,7 @@ function renderGraph(){
   let fresh=false;
   if(!$('graph')){
     fresh=true;
-    $('board').innerHTML=`<div class="gw"><div class="wd" aria-hidden="true"><span></span><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span></div><div class="scroller" id="scroller"><div class="graph" id="graph"></div></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><span>Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más</span></div>`;
+    $('board').innerHTML=`<div class="gw"><div class="wd" aria-hidden="true"><span></span><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span></div><div class="scroller" id="scroller"><div class="graph" id="graph"></div></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><button type="button" class="lgb" id="levels" aria-haspopup="dialog" aria-label="Qué significa cada color">Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg></button></div>`;
     $('scroller').addEventListener('scroll',onGraphScroll,{passive:true});
   }
   const tk=today(),d=gridStart();
@@ -387,7 +399,7 @@ function renderDay(){
     [s.cur,s.cur===1?'día de racha':'días de racha',s.cur>0],
     [s.best,'racha máxima'],
     [`${s.m30}/30`,'últimos 30 días'],
-    [s.avg?s.avg.toFixed(1).replace('.',','):'–','esfuerzo medio (1–4)']
+    [s.avg?s.avg.toFixed(1).replace('.',','):'–','nivel medio (1–4)']
   ].map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
 }
 
@@ -484,7 +496,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.confirm?confirmHTML():goalHTML();
   $('shb').classList.toggle('cols',SH.kind==='push');
 }
 function afterSheet(first){
@@ -523,6 +535,9 @@ function goalHTML(){
 <div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="submit">Guardar</button></div>
 ${g?'<button type="button" class="del" data-x="askDel">Eliminar objetivo</button>':''}
 </form>`;
+}
+function levelsHTML(){
+  return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">Cuánto de lo previsto has hecho ese día.</p><div class="lvl">${[4,3,2,1].map(n=>`<div><i class="l${n}"></i><p><b>${LV[n]}</b>${LVD[n]}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.</p>`;
 }
 function confirmHTML(){
   const g=byId(SH.goalId);
@@ -678,6 +693,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.p){pushAction(b.dataset.p);return}
   if(b.dataset.theme){setTheme(b.dataset.theme);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));return}
   if(b.id==='bell'){openPush();return}
+  if(b.id==='levels'){openSheet('levels');return}
   if(b.id==='upd'){location.reload();return}
   if(b.id==='addGoal'||b.id==='firstGoal'){openSheet('goal',newState());return}
   if(b.id==='relogin'){location.reload();return}

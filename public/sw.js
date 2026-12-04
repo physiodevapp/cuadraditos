@@ -52,11 +52,11 @@ self.addEventListener('notificationclick', (e) => {
   const { goal, day } = e.notification.data || {};
   e.notification.close();
   if (e.action === 'done' && goal && day) {
-    // «Hecho» = esfuerzo Normal (2). Si la sesión de Access ha caducado, se abre la app.
+    // «Hecho» = Cumplido (3). Si la sesión de Access ha caducado, se abre la app.
     e.waitUntil(fetch('/api/days', {
       method: 'PUT', credentials: 'same-origin', redirect: 'manual',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ goal, day, level: 2 }),
+      body: JSON.stringify({ goal, day, level: 3 }),
     }).then((r) => {
       if (!r.ok) return openApp(goal, day);
       return clients.matchAll({ type: 'window' }).then((ws) => ws.forEach((w) => w.postMessage({ type: 'refresh' })));
