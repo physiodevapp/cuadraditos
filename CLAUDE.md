@@ -60,19 +60,16 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   una sola columna (máx. ~520 px en móvil).
 - Una sola tipografía (Mona Sans) también en números; nada de cifras con aspecto de máquina de escribir.
 
-## Pendiente: rediseño (pedido por Edu el 04-12, con capturas de su móvil)
+## Cómo está hecha la interfaz (rediseño del 04-12)
 
-1. **Campana → bottom sheet de avisos** (Activar / Probar / Desactivar), en vez de la tarjeta que hoy
-   empuja todo hacia abajo.
-2. **Ajustes del objetivo → bottom sheet**: tocar el objetivo activo (o «⋯» a su lado) abre nombre,
-   recordatorio y, abajo, Eliminar (rojo, con confirmación). Desaparecen las filas sueltas de
-   Recordatorio / Renombrar / Eliminar bajo las pestañas. «+ Objetivo» abre la misma hoja vacía.
-3. **Selector de hora propio con dos ruedas** (horas 00–23 y minutos de 5 en 5, scroll-snap, la hora
-   grande encima, 24 h). Sustituye al reloj de Android. Opción de quitar el recordatorio.
-4. **Cuadrícula sin cortes**: calcular cuántas semanas caben exactamente en el ancho para que no quede
-   ningún cuadrado cortado a la izquierda ni a la derecha (hoy el de hoy, seleccionado, sale cortado);
-   L/X/V fijos a la izquierda; meses completos (hoy sale «go» por «ago»). Las semanas anteriores, al
-   deslizar a la izquierda.
-5. **Botones Cancelar | Guardar** mitad y mitad en todas las hojas.
-6. **Números de las estadísticas** con Mona Sans (hoy `tabular-nums` cae en otra fuente).
-7. Al terminar: capturas en móvil de cada hoja abierta y cerrada, y subir `CACHE` del service worker.
+- **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: avisos (campana), objetivo (tocar la
+  pestaña activa, con «⋯»; «+ Objetivo» abre la misma hoja vacía) y confirmación de borrado.
+  Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
+  `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
+  Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
+- **Selector de hora**: ruedas con scroll-snap (horas 00–23, minutos de 5 en 5; flechas del teclado
+  también). Una hora antigua que no sea múltiplo de 5 se conserva mientras no se toquen las ruedas.
+- **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
+  que el desplazamiento (que encaja semana a semana) deje siempre columnas completas. Los nombres de
+  mes solo se ven si caben enteros en lo visible (`updateMonths()`).
+- Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

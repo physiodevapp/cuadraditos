@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0d1117">
 <title>Cuadraditos</title>
 <link rel="manifest" href="/manifest.json">
@@ -11,137 +11,176 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#8d96a0);--line:light-dark(#d1d9e0,#30363d);--soft:light-dark(#f6f8fa,#151b23);--l0:light-dark(#ebedf0,#1d232b);--l1:light-dark(#9be9a8,#0e4429);--l2:light-dark(#40c463,#006d32);--l3:light-dark(#30a14e,#26a641);--l4:light-dark(#216e39,#39d353);--acc:light-dark(#1f883d,#3fb950);--warn:light-dark(#cf222e,#f85149);--c:15px;--g:3px}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#8d96a0);--line:light-dark(#d1d9e0,#30363d);--soft:light-dark(#f6f8fa,#151b23);--sheet:light-dark(#ffffff,#161b22);--scrim:light-dark(#1f232873,#010409b8);--l0:light-dark(#ebedf0,#1d232b);--l1:light-dark(#9be9a8,#0e4429);--l2:light-dark(#40c463,#006d32);--l3:light-dark(#30a14e,#26a641);--l4:light-dark(#216e39,#39d353);--acc:light-dark(#1f883d,#3fb950);--warn:light-dark(#cf222e,#f85149);--c:15px;--g:3px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Mona Sans",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1180px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mona Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1180px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px}
-button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,.wheel:focus-visible,.sheet:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input{width:100%;min-height:48px;font-size:17px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px}
+input.bad{border-color:var(--warn)}
 .l0{background:var(--l0)}.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3)}.l4{background:var(--l4)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(min-width:900px){:root{--c:17px;--g:4px}}
+.ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.danger{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:600}
 
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---------- Pantalla principal (no se mueve) ---------- */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bell{flex:none;width:44px;padding:0;display:grid;place-items:center;position:relative;background:transparent}
 .bell svg{width:22px;height:22px}
 .bell.on{color:var(--acc);border-color:var(--acc)}
 .bell .dot{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--acc);animation:pulse 1.6s infinite}
 @keyframes pulse{50%{transform:scale(1.5);opacity:.4}}
-.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:var(--soft)}
-.card p{margin:0 0 10px;color:var(--mute);font-size:15px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.ok{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
-.danger{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:600}
-.banner{background:var(--warn);color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner{position:fixed;z-index:30;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;max-width:496px;margin:0 auto;background:var(--warn);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 8px 24px #0005}
 .banner button{background:#fff;color:#000;border:0;font-weight:600}
 
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:6px}
-.tab{flex:none;border-radius:999px;font-weight:600;font-size:15px}
-.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:0 -2px 10px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border-radius:999px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);padding-right:10px}
+.tab svg{width:18px;height:18px;opacity:.75}
 .tab.add{background:transparent;border-style:dashed;color:var(--mute)}
-.gact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;color:var(--mute)}
-.gact button{min-height:38px;font-size:14px;background:transparent}
-.gact .del{color:var(--warn)}
-.gact label{display:inline-flex;gap:8px;align-items:center;color:var(--ink)}
-.gact input[type=time]{min-height:38px;font-size:15px;padding:0 8px}
-.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-.inline input{flex:1 1 220px}
 
-.board{border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px}
-.scroller{overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
-.graph{display:grid;grid-template-columns:28px auto;gap:6px;width:max-content}
-.months,.cells{display:grid;grid-auto-flow:column;grid-auto-columns:var(--c);gap:var(--g)}
-.months{grid-template-rows:16px;font-size:12px;color:var(--mute);line-height:16px}
-.months span{white-space:nowrap;overflow:visible}
-.cells{grid-template-rows:repeat(7,var(--c))}
-.wd{display:grid;grid-template-rows:repeat(7,var(--c));gap:var(--g);font-size:11px;color:var(--mute);line-height:var(--c)}
+.board{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px}
+.gw{display:flex;justify-content:center;gap:4px}
+.wd{flex:none;width:14px;display:grid;grid-template-rows:repeat(7,var(--c));row-gap:var(--g);padding-top:calc(3px + 16px + var(--g));font-size:11px;color:var(--mute);line-height:var(--c)}
+.scroller{flex:none;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding-inline:3px;scrollbar-width:none;overscroll-behavior-x:contain}
+.scroller::-webkit-scrollbar{display:none}
+.graph{display:flex;gap:var(--g);padding:3px;width:max-content;overflow:clip}
+.wk{flex:none;width:var(--c);display:grid;grid-template-rows:16px repeat(7,var(--c));row-gap:var(--g);scroll-snap-align:start}
+.mo{width:max-content;font-size:12px;line-height:16px;color:var(--mute);white-space:nowrap;visibility:hidden}
+.mo.on{visibility:visible}
 .cell{width:var(--c);height:var(--c);min-height:0;padding:0;border-radius:3px;border:1px solid light-dark(#1f232812,#ffffff0d)}
 .cell.fut{visibility:hidden}
 .cell.sel{outline:2px solid var(--ink);outline-offset:1px}
 .cell.today:not(.sel){box-shadow:inset 0 0 0 1.5px var(--acc)}
-.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px}
+.legend{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:6px;white-space:nowrap}
 .legend .sw{display:inline-flex;gap:3px;vertical-align:middle;margin:0 6px}
-.legend .sw i{width:12px;height:12px;border-radius:3px;display:block}
+.legend .sw i{width:11px;height:11px;border-radius:3px;display:block}
 .empty{padding:28px 6px;text-align:center}
 .empty h2{font-size:24px;margin:0 0 6px}
 .empty p{color:var(--mute);margin:0 0 16px}
-.empty form{display:flex;gap:8px;max-width:480px;margin:0 auto;flex-wrap:wrap}
-.empty input{flex:1 1 220px}
+.empty button{min-width:200px;min-height:50px}
 
-.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px 28px;margin-top:22px;align-items:start}
-.pick h2{font-size:22px;margin:0 0 2px;line-height:1.2}
-.pick .when{color:var(--mute);font-size:15px;margin:0 0 14px}
+.day{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 28px;margin-top:16px;align-items:start}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.dh h2{font-size:22px;margin:0;line-height:1.25;white-space:nowrap}
+.dh .when{color:var(--mute);font-size:15px;margin:0}
+.dacts{display:flex;gap:6px;flex:none}
+.dacts button{background:transparent;font-size:14px;padding:0 12px}
 .lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.lv button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;min-height:88px;font-weight:600;font-size:14px;background:var(--bg);transition:transform .12s}
-.lv button i{width:30px;height:30px;border-radius:6px;display:block}
+.lv button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 6px;min-height:80px;font-weight:600;font-size:14px;background:var(--bg);transition:transform .12s}
+.lv button i{width:28px;height:28px;border-radius:6px;display:block}
 .lv button[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
 .lv button:active{transform:scale(.96)}
-.prow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.prow button{background:transparent;font-size:14px;min-height:40px}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.stat{background:var(--soft);border-radius:12px;padding:14px 16px}
-.stat b{display:block;font-size:clamp(28px,4vw,38px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
-.stat span{color:var(--mute);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font-family:"Mona Sans",system-ui,sans-serif;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.01em}
+.stat span{color:var(--mute);font-size:13px}
 .stat.hot b{color:var(--acc)}
-@media(max-width:700px){.day{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
 
-footer{margin-top:28px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px}
-.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s;max-width:calc(100vw - 24px);z-index:9}
+footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,180%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s;width:max-content;max-width:calc(100vw - 24px);z-index:40}
 .toast.on{transform:translate(-50%,0)}
-.toast button{background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
+.toast button{flex:none;background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
+
+/* ---------- Hoja que sube desde abajo ---------- */
+.scrim{position:fixed;inset:0;z-index:20;background:var(--scrim);opacity:0;transition:opacity .28s;touch-action:none}
+.scrim.open{opacity:1}
+.sheet{position:fixed;z-index:21;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)));display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px #0005;transform:translateY(calc(100% + 40px));transition:transform .3s cubic-bezier(.2,.8,.2,1);touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+.sheet::after{content:'';position:absolute;left:-1px;right:-1px;top:100%;height:120px;background:var(--sheet)}
+.sheet.open{transform:none}
+.sheet.drag{transition:none}
+.sheet.bounce{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.grab{flex:none;height:26px;display:grid;place-items:center;cursor:grab}
+.grab::before{content:'';width:40px;height:5px;border-radius:3px;background:var(--line)}
+.shb{overflow:auto;overscroll-behavior:contain;padding:0 20px max(20px,env(safe-area-inset-bottom))}
+.sheet.scrolls .shb{touch-action:pan-y}
+.shb h2{font-size:21px;line-height:1.25;margin:0 0 2px;font-weight:700;overflow-wrap:anywhere}
+.shb .sub{color:var(--mute);font-size:15px;margin:0 0 6px}
+.shb input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.lab{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.two button,.wide{min-height:50px;font-weight:600;font-size:16px}
+.wide{width:100%;margin-top:18px}
+.del{display:block;width:100%;margin-top:12px;min-height:48px;background:transparent;border-color:transparent;color:var(--warn);font-weight:600}
+.swrow{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:52px;padding:0 2px;background:transparent;border:0;border-radius:12px;font-weight:600;text-align:left}
+.knob{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:var(--l0);border:1px solid var(--line);transition:background .2s,border-color .2s}
+.knob::after{content:'';position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .2s}
+.swrow[aria-checked=true] .knob{background:var(--acc);border-color:var(--acc)}
+.swrow[aria-checked=true] .knob::after{transform:translateX(20px)}
+.big{font-size:56px;line-height:1;font-weight:700;letter-spacing:-.02em;text-align:center;margin:6px 0 10px}
+.wheels{position:relative;display:flex;justify-content:center;align-items:center;gap:6px;height:176px}
+.band{position:absolute;left:0;right:0;top:66px;height:44px;border-radius:12px;background:var(--soft);border:1px solid var(--line);pointer-events:none}
+.wheel{position:relative;width:104px;height:176px;padding:66px 0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;border-radius:12px;-webkit-mask-image:linear-gradient(transparent,#000 38%,#000 62%,transparent);mask-image:linear-gradient(transparent,#000 38%,#000 62%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel>div{height:44px;display:grid;place-items:center;scroll-snap-align:center;font-size:24px;font-weight:600;color:var(--mute);cursor:pointer}
+.wheel>div.on{color:var(--ink)}
+.colon{position:relative;font-size:24px;font-weight:700}
+.hint{color:var(--mute);font-size:14px;text-align:center;margin:10px 0 0}
+.rl{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rl button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;border:0;border-radius:0;background:transparent;text-align:left;padding:0 14px}
+.rl button+button{border-top:1px solid var(--line)}
+.rl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl b{flex:none;font-weight:600}
+.rl b.no{color:var(--mute);font-weight:500}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="main">
 <header>
   <h1 id="title">Cuadraditos</h1>
-  <button class="bell" id="bell" type="button" aria-label="Recordatorios en este móvil">
+  <button class="bell" id="bell" type="button" aria-label="Avisos">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line id="bellOff" x1="3" y1="3" x2="21" y2="21"/></svg>
     <span class="dot" id="bellDot" hidden></span>
   </button>
 </header>
-<div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
-<section class="card" id="pushCard" hidden>
-  <p id="pushText">Comprobando…</p>
-  <div class="row" id="pushBtns"></div>
-</section>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Objetivos"></nav>
-<div id="gbar"></div>
 <section class="board" id="board" aria-label="Cuadrícula del año"><p style="color:var(--mute);margin:0">Cargando…</p></section>
 <section class="day" id="day" hidden>
   <div class="pick">
-    <h2 id="dayTitle">Hoy</h2>
-    <p class="when" id="dayWhen">&nbsp;</p>
+    <div class="dh">
+      <div><h2 id="dayTitle">¿Cómo ha ido hoy?</h2><p class="when" id="dayWhen">&nbsp;</p></div>
+      <div class="dacts"><button id="goToday" type="button" hidden>Ir a hoy</button><button id="clear" type="button">Quitar</button></div>
+    </div>
     <div class="lv" id="lv"></div>
-    <div class="prow"><button id="clear" type="button">Quitar marca</button><button id="goToday" type="button" hidden>Volver a hoy</button></div>
   </div>
   <div class="stats" id="stats"></div>
 </section>
-<footer><span id="sync">&nbsp;</span><span>Toca un cuadrado para marcar o corregir ese día.</span></footer>
-<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
+<footer><span id="sync">&nbsp;</span><span id="tip">Toca un cuadrado para marcar o corregir ese día.</span></footer>
 </div>
+<div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1" hidden>
+  <div class="grab" aria-hidden="true"></div>
+  <div class="shb" id="shb"></div>
+</section>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
 <script>
 {
 const LV=['Sin marcar','Poco','Normal','Bien','A tope'];
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIA=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const WEEKS=53,PAD=3,IH=44;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const today=()=>key(new Date());
+const p2=n=>String(n).padStart(2,'0');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
-let sel=today(),mode=null,undoFn=null,toastT=null,loaded=S.goals.length>0;
+let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
+const byId=id=>S.goals.find(g=>g.id===id)||null;
 const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active)};
 
 // ---------- API ----------
@@ -164,10 +203,11 @@ async function load(){
   }
 }
 
-function showToast(msg,undo){
-  undoFn=undo||null;$('undo').hidden=!undo;
+// Aviso abajo, con una acción opcional (por defecto «Deshacer»)
+function showToast(msg,fn,label='Deshacer'){
+  toastFn=fn||null;$('undo').hidden=!fn;$('undo').textContent=label;
   $('tmsg').textContent=msg;$('toast').classList.add('on');
-  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),4500);
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),fn?5000:3500);
 }
 
 // ---------- Cálculos ----------
@@ -186,50 +226,83 @@ function streaks(days){
   return{cur,best,m30,avg:m30?eff/m30:0};
 }
 function fmt(k,long){const d=parse(k);return long?`${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`:`${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`}
+// Lunes de la primera semana de la cuadrícula
+function gridStart(){const s=new Date();s.setHours(0,0,0,0);s.setDate(s.getDate()-((s.getDay()+6)%7)-(WEEKS-1)*7);return s}
 
 // ---------- Pintar ----------
+const DOTS='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 function renderTabs(){
   const g=goal();
-  $('tabs').innerHTML=S.goals.map(x=>`<button class="tab" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${!!g&&x.id===g.id}">${esc(x.name)}</button>`).join('')
+  $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}>${esc(x.name)}${on?DOTS:''}</button>`}).join('')
     +(loaded?`<button class="tab add" type="button" id="addGoal">+ Objetivo</button>`:'');
-  let h='';
-  if(mode==='new'||mode==='rename'){
-    const v=mode==='rename'&&g?esc(g.name):'';
-    h=`<form class="inline" id="gform"><input id="gname" maxlength="60" placeholder="Ej.: Estudiar 30 min" value="${v}" aria-label="Nombre del objetivo"><button class="ok" type="submit">${mode==='new'?'Crear':'Guardar'}</button><button type="button" data-x="cancel">Cancelar</button></form>`;
-  }else if(mode==='delete'&&g){
-    h=`<div class="inline"><span>¿Eliminar «${esc(g.name)}» y todo su historial?</span><button class="danger" type="button" data-x="confirmDel">Eliminar</button><button type="button" data-x="cancel">Cancelar</button></div>`;
-  }else if(g){
-    h=`<div class="gact"><label>Recordatorio <input type="time" id="rem" value="${esc(g.reminder||'')}" aria-label="Hora del recordatorio"></label>${g.reminder?'<button type="button" data-x="noRem">Quitar</button>':''}<span>· desde el ${esc(fmt(g.created,true))}</span><button type="button" data-x="rename">Renombrar</button><button class="del" type="button" data-x="delete">Eliminar</button></div>`;
-  }
-  $('gbar').innerHTML=h;
-  if(mode==='new'||mode==='rename'){const i=$('gname');i&&i.focus()}
 }
+
+// Cuadrícula: cabe un número exacto de semanas en el ancho (ningún cuadrado cortado),
+// el desplazamiento encaja semana a semana y los meses solo se ven si caben enteros.
+let G={n:0,step:0,g:3};
+function layoutGraph(){
+  const sc=$('scroller'),gw=sc&&sc.parentElement;if(!sc)return;
+  const big=innerWidth>=900,g=big?4:3,target=big?17:15;
+  const W=gw.getBoundingClientRect().width-gw.firstElementChild.getBoundingClientRect().width-4-2*PAD;
+  if(W<=0)return;
+  const n=Math.max(4,Math.min(WEEKS,Math.floor((W+g)/(target+g))));
+  // Tamaño entero: así cada semana mide un número exacto de píxeles y el encaje del
+  // desplazamiento (que va en píxeles enteros) deja siempre las columnas completas.
+  const c=Math.floor(Math.min(target*1.25,(W-(n-1)*g)/n));
+  const b=$('board');b.style.setProperty('--c',c+'px');b.style.setProperty('--g',g+'px');
+  sc.style.width=(n*c+(n-1)*g+2*PAD)+'px';
+  const was=G.step;G={n,step:c+g,g};
+  if(was)scrollToDay(sel);else scrollEnd();
+  updateMonths();
+}
+function updateMonths(){
+  const sc=$('scroller'),gr=$('graph');if(!sc||!gr||!G.step)return;
+  const cols=gr.children,N=cols.length;
+  const first=Math.max(0,Math.min(N-G.n,Math.round(sc.scrollLeft/G.step))),last=Math.min(N-1,first+G.n-1);
+  const cand=[];
+  for(let i=first;i<=last;i++)if(i===first||cols[i].firstChild.dataset.start)cand.push(i);
+  for(const c of cols)c.firstChild.classList.remove('on');
+  cand.forEach((i,k)=>{
+    const s=cols[i].firstChild,next=cand[k+1];
+    const room=next!=null?(next-i)*G.step-4:(last-i+1)*G.step-G.g;
+    if(s.getBoundingClientRect().width<=room)s.classList.add('on');
+  });
+}
+let monthsRaf=0;
+function onGraphScroll(){if(!monthsRaf)monthsRaf=requestAnimationFrame(()=>{monthsRaf=0;updateMonths()})}
 
 function renderGraph(){
   const g=goal();
   if(!g){
     if(!loaded)return;
-    $('board').innerHTML=`<div class="empty"><h2>¿Con qué te comprometes?</h2><p>Crea tu primer objetivo y empieza a llenar la cuadrícula hoy.</p><form id="first"><input id="fname" maxlength="60" placeholder="Ej.: Moverme 20 minutos" aria-label="Nombre del objetivo"><button class="ok" type="submit">Empezar</button></form></div>`;
-    $('day').hidden=true;return;
+    G={n:0,step:0,g:3};
+    $('board').innerHTML=`<div class="empty"><h2>¿Con qué te comprometes?</h2><p>Crea tu primer objetivo y empieza a llenar la cuadrícula hoy.</p><button class="ok" type="button" id="firstGoal">Crear objetivo</button></div>`;
+    $('day').hidden=true;$('tip').hidden=true;return;
   }
-  if(!$('graph'))$('board').innerHTML=`<div class="scroller" id="scroller"><div class="graph" id="graph"></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><span>Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más</span></div>`;
-  const t=new Date(),tk=key(t);
-  const start=new Date(t);start.setDate(start.getDate()-((start.getDay()+6)%7)-52*7);
-  let months='',cells='',lastM=-1,yearCount=0;
-  const d=new Date(start);
-  for(let w=0;w<53;w++){
-    const m=d.getMonth();
-    months+=`<span>${(m!==lastM&&d.getDate()<=7)||w===0?MES[m]:''}</span>`;lastM=m;
+  let fresh=false;
+  if(!$('graph')){
+    fresh=true;
+    $('board').innerHTML=`<div class="gw"><div class="wd" aria-hidden="true"><span></span><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span></div><div class="scroller" id="scroller"><div class="graph" id="graph"></div></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><span>Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más</span></div>`;
+    $('scroller').addEventListener('scroll',onGraphScroll,{passive:true});
+  }
+  const tk=today(),d=gridStart();
+  let html='',yearCount=0;
+  for(let w=0;w<WEEKS;w++){
+    let cells='',start=-1,m=d.getMonth();
     for(let i=0;i<7;i++){
       const k=key(d),v=g.days[k]||0,fut=k>tk;
       if(v>0&&!fut)yearCount++;
+      if(d.getDate()===1&&!fut)start=d.getMonth();
+      if(!fut)m=d.getMonth();
       cells+=`<button type="button" class="cell l${v}${fut?' fut':''}${k===sel?' sel':''}${k===tk?' today':''}" data-k="${k}" ${fut?'disabled tabindex="-1"':''} aria-label="${fmt(k)}: ${LV[v]}"></button>`;
       d.setDate(d.getDate()+1);
     }
+    html+=`<div class="wk"><span class="mo"${start>=0?' data-start="1"':''}>${MES[start>=0?start:m]}</span>${cells}</div>`;
   }
-  $('graph').innerHTML=`<div></div><div class="months">${months}</div><div class="wd"><span></span><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span></div><div class="cells">${cells}</div>`;
-  $('yearInfo').textContent=`${yearCount} ${yearCount===1?'día cumplido':'días cumplidos'} en el último año`;
-  $('day').hidden=false;
+  $('graph').innerHTML=html;
+  $('yearInfo').textContent=`${yearCount} ${yearCount===1?'día':'días'} en el último año`;
+  $('day').hidden=false;$('tip').hidden=false;
+  if(fresh)layoutGraph();else updateMonths();
 }
 
 function renderDay(){
@@ -244,7 +317,7 @@ function renderDay(){
     [s.cur,s.cur===1?'día de racha':'días de racha',s.cur>0],
     [s.best,'racha máxima'],
     [`${s.m30}/30`,'últimos 30 días'],
-    [s.avg?s.avg.toFixed(1):'–','esfuerzo medio (1–4)']
+    [s.avg?s.avg.toFixed(1).replace('.',','):'–','esfuerzo medio (1–4)']
   ].map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
 }
 
@@ -255,6 +328,13 @@ function render(){
   renderTabs();renderGraph();renderDay();
 }
 function scrollEnd(){const s=$('scroller');if(s)s.scrollLeft=s.scrollWidth}
+// Que la semana del día elegido se vea entera
+function scrollToDay(k){
+  const s=$('scroller');if(!s||!G.step)return;
+  const col=Math.floor((parse(k)-gridStart())/864e5/7);
+  const first=Math.round(s.scrollLeft/G.step);
+  if(col<first||col>first+G.n-1)s.scrollLeft=Math.max(0,col-G.n+1)*G.step;
+}
 
 // ---------- Acciones ----------
 async function setLevel(n,g=goal(),day=sel,quiet){
@@ -267,31 +347,202 @@ async function setLevel(n,g=goal(),day=sel,quiet){
     if(!quiet)showToast(n?`${fmt(day)}: ${LV[n]}`:`Marca quitada (${fmt(day)})`,()=>setLevel(prev,g,day,true));
   }catch(e){apply(prev);showToast('No se ha guardado: '+e.message)}
 }
-async function addGoal(name){
-  name=name.trim();if(!name)return;
+// Tras poner una hora: si los avisos no están activados en este móvil, se ofrece activarlos
+async function confirmReminder(rem,msg){
+  if(rem&&pushOK()&&Notification.permission!=='denied'&&!(await pushOn()))showToast(`Aviso a las ${rem}: activa los avisos`,openPush,'Activar');
+  else showToast(msg);
+}
+async function addGoal(name,rem){
   try{
     const g=await api('POST','/api/goals',{name,created:today()});
-    S.goals.push(g);active=g.id;sel=today();mode=null;cache();render();scrollEnd();
-    if(!(await pushOn()))showToast('Pon una hora de recordatorio y activa la campana');
+    S.goals.push(g);active=g.id;sel=today();cache();render();scrollEnd();
+    if(rem){
+      try{await api('PATCH','/api/goals/'+g.id,{reminder:rem});g.reminder=rem;cache();refreshBell()}
+      catch(e){showToast('Creado, pero sin recordatorio: '+e.message);return}
+    }
+    confirmReminder(rem,`«${name}» creado`);
   }catch(e){showToast('No se ha creado: '+e.message)}
 }
-async function patchGoal(g,data,msg){
+async function patchGoal(g,data){
   const old={name:g.name,reminder:g.reminder};
-  Object.assign(g,data);mode=null;cache();render();
-  try{await api('PATCH','/api/goals/'+g.id,data);if(msg)showToast(msg)}
-  catch(e){Object.assign(g,old);cache();render();showToast('No se ha guardado: '+e.message)}
+  Object.assign(g,data);cache();render();
+  try{await api('PATCH','/api/goals/'+g.id,data);refreshBell();return true}
+  catch(e){Object.assign(g,old);cache();render();showToast('No se ha guardado: '+e.message);return false}
 }
 async function deleteGoal(g){
   try{
     await api('DELETE','/api/goals/'+g.id);
     const i=S.goals.indexOf(g);S.goals.splice(i,1);
-    active=S.goals[0]?.id||null;mode=null;sel=today();cache();render();scrollEnd();
+    active=S.goals[0]?.id||null;sel=today();cache();render();scrollEnd();
     showToast(`«${g.name}» eliminado`,async()=>{
       try{await api('POST','/api/goals/'+g.id+'/restore');S.goals.splice(i,0,g);active=g.id;cache();render();scrollEnd()}
       catch(e){showToast('No se pudo recuperar: '+e.message)}
     });
   }catch(e){showToast('No se ha eliminado: '+e.message)}
 }
+
+// ---------- Hoja que sube desde abajo ----------
+// Una sola hoja; su contenido depende de SH.kind ('push' | 'goal').
+// Se cierra arrastrándola hacia abajo, tocando fuera o con el gesto de volver (CloseWatcher).
+let SH={kind:null},watcher=null,opener=null,hideT=0;
+function openSheet(kind,state={}){
+  const was=!!SH.kind;
+  SH={kind,...state};
+  if(!was)opener=document.activeElement;
+  renderSheet();
+  const sh=$('sheet'),sc=$('scrim');
+  if(!was){
+    clearTimeout(hideT);
+    sh.hidden=false;sc.hidden=false;sh.classList.remove('bounce','drag');sh.style.transform='';sc.style.opacity='';
+    sh.getBoundingClientRect();
+    sh.classList.add('open');sc.classList.add('open');
+    $('main').inert=true;
+    if('CloseWatcher' in window){try{watcher=new CloseWatcher();watcher.onclose=()=>{watcher=null;closeSheet()}}catch(e){watcher=null}}
+  }
+  afterSheet(!was);
+}
+function closeSheet(){
+  if(!SH.kind)return;
+  SH={kind:null};
+  if(watcher){const w=watcher;watcher=null;w.destroy()}
+  const sh=$('sheet'),sc=$('scrim');
+  if(sh.contains(document.activeElement))document.activeElement.blur();
+  sh.classList.remove('open','bounce','drag');sh.style.transform='';sc.classList.remove('open');sc.style.opacity='';
+  $('main').inert=false;
+  hideT=setTimeout(()=>{if(!SH.kind){sh.hidden=true;sc.hidden=true;$('shb').innerHTML=''}},340);
+  if(opener&&opener.isConnected)opener.focus({preventScroll:true});
+  opener=null;
+}
+function renderSheet(){
+  $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.confirm?confirmHTML():goalHTML();
+}
+function afterSheet(first){
+  const sh=$('sheet');
+  if(SH.kind==='goal'&&!SH.confirm&&SH.on)placeWheels();
+  remHint();fitSheet();
+  if(first){if(SH.kind==='goal'&&!SH.goalId)$('gname').focus({preventScroll:true});else sh.focus({preventScroll:true})}
+}
+// Si no cabe (teclado abierto, muchas filas), el contenido se desplaza y solo se arrastra desde el asa
+function fitSheet(){const b=$('shb');$('sheet').classList.toggle('scrolls',b.scrollHeight>b.clientHeight+1)}
+
+function pushHTML(){
+  let t,btns='';
+  if(!pushOK())t='Este navegador no admite avisos. Instala la app desde Chrome.';
+  else if(Notification.permission==='denied')t='Están bloqueados en los ajustes del móvil: permite las notificaciones de Cuadraditos.';
+  else if(SH.on){t='Activados en este móvil. Te aviso a la hora de cada objetivo si ese día aún no lo has marcado.';btns='<div class="two"><button type="button" data-p="off">Desactivar</button><button class="ok" type="button" data-p="test">Probar</button></div>'}
+  else{t='Recibe en este móvil el recordatorio diario de cada objetivo.';btns='<button class="ok wide" type="button" data-p="on">Activar avisos</button>'}
+  const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
+  return `<h2 id="shTitle">Avisos</h2><p class="sub">${t}</p>${list}${btns}`;
+}
+function goalHTML(){
+  const g=byId(SH.goalId);
+  const sub=g?`Desde el ${fmt(g.created,true)}`:'Un cuadrado por cada día que lo cumplas.';
+  return `<form id="gform" novalidate autocomplete="off">
+<h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>
+<label class="lab" for="gname">Nombre</label>
+<input id="gname" maxlength="60" enterkeyhint="done" placeholder="Ej.: Estudiar 30 min" value="${esc(SH.name)}">
+<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span>Recordatorio diario</span><i class="knob"></i></button>
+<div id="remBox"${SH.on?'':' hidden'}>
+<div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
+<div class="wheels"><div class="band"></div>${wheelHTML('wh','Hora',24,1)}<span class="colon">:</span>${wheelHTML('wm','Minutos',12,5)}</div>
+<p class="hint" id="remHint" hidden>Para recibirlo, activa los avisos (campana).</p>
+</div>
+<div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="submit">Guardar</button></div>
+${g?'<button type="button" class="del" data-x="askDel">Eliminar objetivo</button>':''}
+</form>`;
+}
+function confirmHTML(){
+  const g=byId(SH.goalId);
+  return `<h2 id="shTitle">¿Eliminar «${esc(g?g.name:'')}»?</h2><p class="sub">Se borra con todo su historial. Podrás deshacerlo justo después.</p><div class="two"><button type="button" data-x="noDel">Cancelar</button><button class="danger" type="button" data-x="confirmDel">Eliminar</button></div>`;
+}
+const goalState=g=>({goalId:g.id,name:g.name,on:!!g.reminder,val:g.reminder||'21:00'});
+const newState=()=>({goalId:null,name:'',on:true,val:'21:00'});
+function openPush(){openSheet('push',{on:$('bell').classList.contains('on')});store.set('cd.bellSeen',true);refreshBell()}
+
+// Ruedas de hora (00–23) y minutos (de 5 en 5)
+function wheelHTML(id,label,count,step){
+  let h='';for(let i=0;i<count;i++)h+=`<div data-i="${i}">${p2(i*step)}</div>`;
+  return `<div class="wheel" id="${id}" tabindex="0" role="spinbutton" aria-label="${label}" aria-valuemin="0" aria-valuemax="${(count-1)*step}">${h}</div>`;
+}
+const wIdx=w=>Math.max(0,Math.min(w.children.length-1,Math.round(w.scrollTop/IH)));
+const roundHM=v=>{const[h,m]=v.split(':').map(Number);return p2(h)+':'+p2(Math.min(55,Math.round(m/5)*5))};
+function markWheel(w,i,step){
+  [...w.children].forEach((c,j)=>c.classList.toggle('on',j===i));
+  w.setAttribute('aria-valuenow',i*step);w.setAttribute('aria-valuetext',p2(i*step));
+}
+function placeWheels(){
+  const[h,m]=roundHM(SH.val).split(':').map(Number);
+  const wh=$('wh'),wm=$('wm');
+  wh.scrollTop=h*IH;wm.scrollTop=m/5*IH;markWheel(wh,h,1);markWheel(wm,m/5,5);
+}
+let wheelRaf=0;
+function onWheelScroll(){
+  if(wheelRaf)return;
+  wheelRaf=requestAnimationFrame(()=>{
+    wheelRaf=0;const wh=$('wh'),wm=$('wm');if(!wh||!SH.on)return;
+    const h=wIdx(wh),mi=wIdx(wm);markWheel(wh,h,1);markWheel(wm,mi,5);
+    const v=p2(h)+':'+p2(mi*5);
+    // Una hora antigua que no sea múltiplo de 5 se respeta mientras no se toquen las ruedas
+    if(v!==roundHM(SH.val))SH.val=v;
+    $('big').textContent=SH.val;
+  });
+}
+function remHint(){
+  const h=$('remHint');if(!h)return;
+  h.hidden=!(SH.on&&pushOK()&&!$('bell').classList.contains('on'));
+}
+async function saveGoalSheet(){
+  const inp=$('gname'),name=inp.value.trim();
+  if(!name){inp.classList.add('bad');inp.focus();return}
+  const rem=SH.on?SH.val:null,id=SH.goalId;
+  closeSheet();
+  if(!id)return addGoal(name,rem);
+  const g=byId(id);if(!g)return;
+  const data={};
+  if(name!==g.name)data.name=name;
+  if(rem!==(g.reminder||null))data.reminder=rem;
+  if(!Object.keys(data).length)return;
+  if(!(await patchGoal(g,data)))return;
+  if('reminder' in data)confirmReminder(rem,rem?`Te recordaré a las ${rem}`:'Recordatorio quitado');
+  else showToast('Guardado');
+}
+
+// Arrastrar la hoja hacia abajo: se cierra si pasa de un tercio o va rápida; si no, rebota
+let drag=null,noClick=false;
+{
+  const sh=$('sheet');
+  sh.addEventListener('pointerdown',e=>{
+    if(e.button>0||!SH.kind)return;
+    if(e.target.closest('.wheel,input'))return;
+    if(sh.classList.contains('scrolls')&&!e.target.closest('.grab'))return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dy:0,on:false,t:e.timeStamp,v:0};
+  });
+  sh.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dy=e.clientY-drag.y,dx=e.clientX-drag.x;
+    if(!drag.on){
+      if(Math.abs(dy)<8||Math.abs(dy)<Math.abs(dx))return;
+      drag.on=true;sh.setPointerCapture(e.pointerId);sh.classList.remove('bounce');sh.classList.add('drag');
+    }
+    const y=dy>0?dy:-Math.sqrt(-dy)*2;
+    const dt=Math.max(1,e.timeStamp-drag.t);drag.v=(y-drag.dy)/dt;drag.t=e.timeStamp;drag.dy=y;
+    sh.style.transform=`translateY(${y}px)`;
+    $('scrim').style.opacity=String(Math.max(0,1-Math.max(0,y)/sh.offsetHeight));
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const d=drag;drag=null;if(!d.on)return;
+    noClick=true;setTimeout(()=>noClick=false,0);
+    sh.classList.remove('drag');
+    if(d.dy>sh.offsetHeight/3||(d.dy>30&&d.v>.5))closeSheet();
+    else{sh.classList.add('bounce');sh.style.transform='';$('scrim').style.opacity=''}
+  };
+  sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end);
+  sh.addEventListener('transitionend',e=>{if(e.target===sh)sh.classList.remove('bounce')});
+  sh.addEventListener('click',e=>{if(noClick){e.preventDefault();e.stopPropagation();noClick=false}},true);
+  $('scrim').addEventListener('click',closeSheet);
+}
+addEventListener('resize',()=>{if(SH.kind)fitSheet()});
 
 // ---------- Avisos (Web Push) ----------
 const pushOK=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -306,20 +557,8 @@ async function refreshBell(){
   const on=await pushOn();
   $('bell').classList.toggle('on',on);$('bellOff').style.display=on?'none':'';
   $('bellDot').hidden=on||!pushOK()||store.get('cd.bellSeen')||!S.goals.some(g=>g.reminder);
-  if(!$('pushCard').hidden)renderPushCard(on);
-}
-function renderPushCard(on){
-  const t=$('pushText'),b=$('pushBtns');
-  if(!pushOK()){t.textContent='Este navegador no admite avisos. Instala la app desde Chrome.';b.innerHTML='';return}
-  if(Notification.permission==='denied'){t.textContent='Bloqueados en los ajustes del móvil: permite las notificaciones de Cuadraditos para activarlos.';b.innerHTML='';return}
-  if(on){
-    const n=S.goals.filter(g=>g.reminder).length;
-    t.textContent=n?`Activados en este móvil. Te aviso a la hora de cada objetivo si ese día aún no lo has marcado (${n} con recordatorio).`:'Activados en este móvil. Pon una hora de recordatorio en cada objetivo.';
-    b.innerHTML='<button type="button" data-p="test">Enviar prueba</button><button type="button" data-p="off">Desactivar</button>';
-  }else{
-    t.textContent='Activa los avisos para recibir el recordatorio diario de cada objetivo en este móvil.';
-    b.innerHTML='<button class="ok" type="button" data-p="on">Activar avisos</button>';
-  }
+  if(SH.kind==='push'&&SH.on!==on){SH.on=on;renderSheet();fitSheet()}
+  else if(SH.kind==='goal')remHint();
 }
 async function pushAction(a){
   try{
@@ -343,42 +582,55 @@ async function pushAction(a){
 
 // ---------- Eventos ----------
 document.addEventListener('click',e=>{
+  const it=e.target.closest('.wheel>div');
+  if(it){it.parentElement.scrollTo({top:+it.dataset.i*IH,behavior:'smooth'});return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){sel=b.dataset.k;render();return}
   if(b.dataset.l){setLevel(+b.dataset.l);return}
-  if(b.dataset.g){active=b.dataset.g;mode=null;sel=today();cache();render();scrollEnd();return}
+  if(b.dataset.g){
+    if(b.dataset.g===goal()?.id){openSheet('goal',goalState(goal()));return}
+    active=b.dataset.g;sel=today();cache();render();scrollEnd();return;
+  }
+  if(b.dataset.edit){const g=byId(b.dataset.edit);if(g)openSheet('goal',goalState(g));return}
   if(b.dataset.p){pushAction(b.dataset.p);return}
-  if(b.id==='bell'){const c=$('pushCard');c.hidden=!c.hidden;store.set('cd.bellSeen',true);if(!c.hidden)pushOn().then(renderPushCard);refreshBell();return}
+  if(b.id==='bell'){openPush();return}
+  if(b.id==='addGoal'||b.id==='firstGoal'){openSheet('goal',newState());return}
   if(b.id==='relogin'){location.reload();return}
-  if(b.id==='addGoal'){mode='new';renderTabs();return}
   if(b.id==='clear'){setLevel(0);return}
   if(b.id==='goToday'){sel=today();render();scrollEnd();return}
-  if(b.id==='undo'&&undoFn){const f=undoFn;undoFn=null;$('toast').classList.remove('on');f();return}
-  const x=b.dataset.x,g=goal();
-  if(x==='cancel'){mode=null;renderTabs()}
-  else if(x==='rename'||x==='delete'){mode=x;renderTabs()}
-  else if(x==='confirmDel'&&g)deleteGoal(g);
-  else if(x==='noRem'&&g)patchGoal(g,{reminder:null},'Recordatorio quitado');
-});
-document.addEventListener('change',e=>{
-  if(e.target.id==='rem'){const g=goal();const v=e.target.value||null;if(g&&v!==g.reminder){patchGoal(g,{reminder:v},v?`Te recordaré a las ${v}`:'Recordatorio quitado');pushOn().then(on=>{if(!on&&v)showToast(`Recordatorio a las ${v}. Activa la campana para recibirlo`)})}}
-});
-document.addEventListener('submit',e=>{
-  e.preventDefault();
-  if(e.target.id==='first')addGoal($('fname').value);
-  else if(e.target.id==='gform'){
-    const v=$('gname').value.trim();if(!v)return;
-    if(mode==='new')addGoal(v);else{const g=goal();if(g)patchGoal(g,{name:v})}
+  if(b.id==='undo'&&toastFn){const f=toastFn;toastFn=null;$('toast').classList.remove('on');f();return}
+  if(b.id==='remSw'){
+    SH.on=!SH.on;b.setAttribute('aria-checked',SH.on);$('remBox').hidden=!SH.on;
+    if(SH.on)placeWheels();remHint();fitSheet();return;
   }
+  const x=b.dataset.x;
+  if(x==='cancel')closeSheet();
+  else if(x==='askDel'){SH.name=$('gname').value;SH.confirm=true;renderSheet();afterSheet();$('sheet').focus({preventScroll:true})}
+  else if(x==='noDel'){SH.confirm=false;renderSheet();afterSheet()}
+  else if(x==='confirmDel'){const g=byId(SH.goalId);closeSheet();if(g)deleteGoal(g)}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode){mode=null;renderTabs()}});
+document.addEventListener('input',e=>{if(e.target.id==='gname'){SH.name=e.target.value;e.target.classList.remove('bad')}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet()});
+document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('wheel'))onWheelScroll()},true);
+document.addEventListener('keydown',e=>{
+  const w=e.target.closest&&e.target.closest('.wheel');
+  if(w){
+    const n=w.children.length,i=wIdx(w);
+    const to={ArrowUp:i-1,ArrowDown:i+1,PageUp:i-3,PageDown:i+3,Home:0,End:n-1}[e.key];
+    if(to!=null){e.preventDefault();w.scrollTo({top:Math.max(0,Math.min(n-1,to))*IH,behavior:'smooth'})}
+    return;
+  }
+  if(e.key==='Escape'&&SH.kind&&!watcher)closeSheet();
+});
+if('ResizeObserver' in window)new ResizeObserver(()=>layoutGraph()).observe($('board'));
+if(document.fonts)document.fonts.ready.then(updateMonths);
 let lastLoad=Date.now();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(sel>today())sel=today();if(Date.now()-lastLoad>30000){lastLoad=Date.now();load()}else render()}});
 
 function openFrom(goalId,day){
   if(goalId&&S.goals.some(g=>g.id===goalId))active=goalId;
   if(day&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=today())sel=day;
-  render();scrollEnd();
+  closeSheet();render();scrollEnd();scrollToDay(sel);
 }
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/sw.js').catch(()=>{});
