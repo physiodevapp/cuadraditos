@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0d1117">
+<script>try{const t=JSON.parse(localStorage.getItem('cd.theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Cuadraditos</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
@@ -128,6 +129,12 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .wheel>div.on{color:var(--ink)}
 .colon{position:relative;font-size:24px;font-weight:700}
 .hint{color:var(--mute);font-size:14px;text-align:center;margin:10px 0 0}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+.lab2{display:block;margin:22px 0 8px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.seg button{min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:600;color:var(--mute)}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg)}
 .rl{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .rl button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;border:0;border-radius:0;background:transparent;text-align:left;padding:0 14px}
 .rl button+button{border-top:1px solid var(--line)}
@@ -140,7 +147,7 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 <div class="wrap" id="main">
 <header>
   <h1 id="title">Cuadraditos</h1>
-  <button class="bell" id="bell" type="button" aria-label="Avisos">
+  <button class="bell" id="bell" type="button" aria-label="Avisos y ajustes">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><line id="bellOff" x1="3" y1="3" x2="21" y2="21"/></svg>
     <span class="dot" id="bellDot" hidden></span>
   </button>
@@ -184,7 +191,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='5';
+const VERSION='6';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -480,7 +487,9 @@ function pushHTML(){
   else if(SH.on){t='Activados en este móvil. Te aviso a la hora de cada objetivo si ese día aún no lo has marcado.';btns='<div class="two"><button type="button" data-p="off">Desactivar</button><button class="ok" type="button" data-p="test">Probar</button></div>'}
   else{t='Recibe en este móvil el recordatorio diario de cada objetivo.';btns='<button class="ok wide" type="button" data-p="on">Activar avisos</button>'}
   const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
-  return `<h2 id="shTitle">Avisos</h2><p class="sub">${t}</p>${list}${btns}`;
+  const th=store.get('cd.theme')||'auto';
+  const seg=[['auto','Sistema'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<button type="button" role="radio" data-theme="${v}" aria-checked="${th===v}">${l}</button>`).join('');
+  return `<h2 id="shTitle">Ajustes</h2><p class="lab2" style="margin-top:4px">Avisos</p><p class="sub" style="margin-top:0">${t}</p>${list}${btns}<p class="lab2" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div>`;
 }
 function goalHTML(){
   const g=byId(SH.goalId);
@@ -505,6 +514,15 @@ function confirmHTML(){
 }
 const goalState=g=>({goalId:g.id,name:g.name,on:!!g.reminder,val:g.reminder||'21:00'});
 const newState=()=>({goalId:null,name:'',on:true,val:'21:00'});
+// Tema: Sistema (sigue al móvil), Claro u Oscuro. Se guarda solo en este móvil.
+function setTheme(t){
+  store.set('cd.theme',t);
+  if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  themeColor();
+}
+function themeColor(){document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeColor);
+themeColor();
 function openPush(){openSheet('push',{on:$('bell').classList.contains('on')});store.set('cd.bellSeen',true);refreshBell()}
 
 // Ruedas de hora (00–23) y minutos (de 5 en 5)
@@ -641,6 +659,7 @@ document.addEventListener('click',e=>{
   }
   if(b.dataset.edit){const g=byId(b.dataset.edit);if(g)openSheet('goal',goalState(g));return}
   if(b.dataset.p){pushAction(b.dataset.p);return}
+  if(b.dataset.theme){setTheme(b.dataset.theme);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));return}
   if(b.id==='bell'){openPush();return}
   if(b.id==='addGoal'||b.id==='firstGoal'){openSheet('goal',newState());return}
   if(b.id==='relogin'){location.reload();return}
