@@ -88,6 +88,11 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 @media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
 
 footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
+/* Versión nueva: discreto, junto a la versión; el área táctil llega a 44 px con relleno y márgenes negativos */
+#upd{display:inline-flex;align-items:center;gap:5px;min-height:0;font:inherit;font-weight:600;color:var(--acc);background:transparent;border:0;border-radius:8px;padding:14px 10px 14px 4px;margin:-14px -10px -14px 0}
+#upd::before{content:"·";color:var(--mute);font-weight:400;margin-right:1px}
+#upd[hidden]{display:none}
+#upd i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(calc(-50% + var(--dx,0px)),180%);touch-action:pan-y;user-select:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s;width:max-content;max-width:calc(100vw - 24px);z-index:40}
 .toast.on{transform:translate(calc(-50% + var(--dx,0px)),0)}
 .toast.drag{transition:none}
@@ -164,7 +169,7 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
   </div>
   <div class="stats" id="stats"></div>
 </section>
-<footer><span id="sync">&nbsp;</span><span id="tip">Toca un cuadrado para marcar o corregir ese día.</span></footer>
+<footer><span><span id="sync">&nbsp;</span><button id="upd" type="button" hidden><i></i>Actualizar</button></span><span id="tip">Toca un cuadrado para marcar o corregir ese día.</span></footer>
 </div>
 <div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
 <div class="scrim" id="scrim" hidden></div>
@@ -191,7 +196,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='8';
+const VERSION='9';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -217,13 +222,9 @@ async function load(){
   }
 }
 
-// Versión nueva en el servidor: aviso que se queda hasta que se actualiza o se desliza.
-// Si se descarta, no vuelve a salir hasta que se abra la app de nuevo.
-let updAsked=false;
-function checkVersion(v){
-  if(updAsked||!v||+v<=+VERSION||$('toast').classList.contains('on'))return;
-  updAsked=true;showToast('Hay una versión nueva',()=>location.reload(),'Actualizar',true);
-}
+// Versión nueva en el servidor: «· ● Actualizar» junto a la versión, abajo. Sin avisos
+// flotantes: si no se pulsa, la app se pone al día sola la próxima vez que se abra.
+function checkVersion(v){$('upd').hidden=!(v&&+v>+VERSION)}
 
 // Aviso abajo, con una acción opcional (por defecto «Deshacer»)
 // keep: no desaparece solo (solo con el botón o deslizándolo)
@@ -663,6 +664,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.p){pushAction(b.dataset.p);return}
   if(b.dataset.theme){setTheme(b.dataset.theme);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));return}
   if(b.id==='bell'){openPush();return}
+  if(b.id==='upd'){location.reload();return}
   if(b.id==='addGoal'||b.id==='firstGoal'){openSheet('goal',newState());return}
   if(b.id==='relogin'){location.reload();return}
   if(b.id==='clear'){setLevel(0);return}

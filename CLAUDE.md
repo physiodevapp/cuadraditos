@@ -38,8 +38,8 @@ Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el c
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
 nueva: `CACHE` en `sw.js` (`cuadraditos-vN`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · vN»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba.
-Si la app abierta ve en `/api/state` una versión mayor que la suya, avisa «Hay una versión nueva ·
-Actualizar» (no caduca; deslizarlo lo descarta hasta la próxima vez que se abra la app).
+Si la app abierta ve en `/api/state` una versión mayor que la suya, sale «· ● Actualizar» en verde
+junto a la versión, abajo (recarga al tocarlo). Sin aviso flotante: al abrir la app se pone al día sola.
 
 ## Pruebas
 
