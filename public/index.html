@@ -191,7 +191,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='6';
+const VERSION='7';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -259,7 +259,9 @@ let toastWait=3500,TD=null;
     const v=Math.abs(d.dx)/(performance.now()-d.t);
     if(e.type!=='pointercancel'&&(Math.abs(d.dx)>t.offsetWidth/3||v>.6)){
       t.classList.add('out');t.style.setProperty('--dx',(d.dx>0?1:-1)*innerWidth+'px');toastFn=null;
-      setTimeout(()=>{t.classList.remove('on','out');t.style.removeProperty('--dx')},220);
+      // Ya fuera de la pantalla: se recoloca abajo sin animación (si no, volvería a verse
+      // cruzando en diagonal hasta su sitio).
+      setTimeout(()=>{t.classList.add('drag');t.classList.remove('on','out');t.style.removeProperty('--dx');t.offsetWidth;t.classList.remove('drag')},220);
     }else{t.style.removeProperty('--dx');armToast()}
   };
   t.addEventListener('pointerup',end);t.addEventListener('pointercancel',end);
