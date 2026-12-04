@@ -26,6 +26,13 @@ app en español de España, 24 h).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
   secreto `VAPID_PRIVATE_JWK` del Worker (generada dentro de Cloudflare; nunca en el repo).
   Si se cambia el par de claves, todos los móviles tienen que volver a activar los avisos.
+- **IA** (`src/ai.js`, `@anthropic-ai/sdk`, modelo `claude-haiku-5-5`, salidas JSON con esquema): «✨ Sugerir»
+  alternativas del plan B (`POST /api/suggest`) y juicio al renombrar (PATCH con `name`: si el propósito
+  cambia, 409 `{verdict}` y la hoja «¿Es otro objetivo?» con Cancelar | Crear nuevo, que ocupa hueco y deja
+  el original igual). Cambios triviales (mayúsculas, tildes, puntuación) no se consultan. Solo se envían
+  nombre, forma habitual y alternativas; nunca el correo ni los días. Clave: secreto `ANTHROPIC_API_KEY`
+  del Worker (la creó Edu; nunca en el repo ni en el chat). Sin clave o con fallo: «Sugerir» da 503/502 y
+  el cambio de nombre se permite.
 - **Recordatorios**: a la hora de cada objetivo (hora de Madrid), solo si ese día no está marcado,
   una vez al día y solo dentro de la hora siguiente. Con N < 7 días por semana, solo mientras no se haya
   llegado a N esa semana (lunes a domingo). Los hábitos no avisan. Acciones del aviso: «Hecho» (marca
@@ -42,7 +49,7 @@ app en español de España, 24 h).
 ## Despliegue
 
 **Workers Builds**: al fusionar en `main`, Cloudflare ejecuta `npx wrangler deploy`. Los cambios
-entran siempre por pull request revisada por Edu. El secreto VAPID se conserva entre despliegues.
+entran siempre por pull request revisada por Edu. Los secretos (VAPID y `ANTHROPIC_API_KEY`) se conservan entre despliegues.
 Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarlo aparte (MCP de
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
@@ -55,7 +62,7 @@ que se queda hasta actualizar. Si no se actualiza, al abrir la app se pone al d�
 
 ## Pruebas
 
-`npm test` — API, Access (firma, audiencia), recordatorios y cifrado, con D1 simulado (`node:sqlite`)
+`npm test` — API, Access (firma, audiencia), recordatorios, cifrado e IA (API de Anthropic simulada), con D1 simulado (`node:sqlite`)
 y ASSETS simulado. Cualquier cambio en `public/` se revisa además con **capturas en tamaño móvil**
 (390×844, tema oscuro y claro; Playwright).
 
