@@ -100,6 +100,79 @@ assert.equal((await call('DELETE', '/api/goals/' + g.id)).status, 200);
 assert.equal((await call('GET', '/api/state')).j.goals.length, 0);
 assert.equal((await call('POST', '/api/goals/' + g.id + '/restore')).status, 200);
 assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
+// ---------- Reglas de constancia (src/rules.js) ----------
+{
+  const { evaluate, rate, atRisk, habitReady, addDays, monday, RULES } = await import(ROOT + 'src/rules.js');
+  const T = '2026-12-04'; // viernes
+  assert.equal(monday(T), '2026-11-30');
+  const mk = (id, ago, pw, on) => { const g = { id, created: addDays(T, -ago), per_week: pw, habit_since: null, days: {} };
+    for (let i = 0; i <= ago; i++) { const k = addDays(T, -i); if (on(k, i)) g.days[k] = 3; } return g; };
+  // Diario, 70 días todos hechos: pasa a hábito
+  const d70 = mk('a', 70, 7, () => true);
+  assert.ok(habitReady(d70, T));
+  assert.equal(evaluate([d70], null, T).habits.a, T);
+  // Hábito con 5 días seguidos sin hacer: vuelve a objetivo
+  const rel = { ...mk('b', 100, 7, (k, i) => i > 5), habit_since: '2026-10-01' };
+  assert.ok(atRisk(rel, T)); assert.equal(evaluate([rel], null, T).habits.b, null);
+  // 3 días por semana: con 3 cada semana va al 100 %; con 1, en riesgo
+  const w3 = mk('c', 40, 3, (k) => [0, 2, 4].includes((new Date(k).getUTCDay() + 6) % 7));
+  assert.equal(rate(w3, T, 4), 1); assert.ok(!atRisk(w3, T));
+  const w1 = mk('d', 40, 3, (k) => (new Date(k).getUTCDay() + 6) % 7 === 0);
+  assert.ok(atRisk(w1, T));
+  // Objetivo recién creado y sin marcar: ni en riesgo ni con porcentaje
+  const nw = mk('e', 1, 7, () => false);
+  assert.ok(!atRisk(nw, T)); assert.equal(rate(nw, T, 4), null);
+  // Huecos: 3 objetivos llenos y al 100 % → se gana el cuarto; no otro hasta pasadas 2 semanas
+  const three = ['f', 'g', 'h'].map((id) => mk(id, 30, 7, () => true));
+  let ev = evaluate(three, null, T);
+  assert.equal(ev.acc.slots, 4); assert.ok(ev.earned); assert.ok(ev.plan.canAdd);
+  ev = evaluate([...three, mk('i', 30, 7, () => true)], { slots: 4, slot_at: addDays(T, -5) }, T);
+  assert.equal(ev.acc.slots, 4); assert.equal(ev.plan.reason, 'slots'); assert.equal(ev.plan.next.waitGap, 9);
+  // Con un objetivo flojo no se gana hueco; con uno en riesgo no se puede añadir
+  ev = evaluate([three[0], three[1], mk('j', 30, 7, (k, i) => i % 2)], null, T);
+  assert.equal(ev.acc.slots, 3); assert.equal(ev.plan.reason, 'risk');
+  // Los hábitos no ocupan hueco; el tope total es 10
+  const habits = Array.from({ length: 8 }, (_, n) => ({ ...mk('k' + n, 100, 7, () => true), habit_since: '2026-10-01' }));
+  ev = evaluate([...habits, nw], null, T); assert.equal(ev.plan.used, 1); assert.ok(ev.plan.canAdd);
+  ev = evaluate([...habits, nw, mk('z', 2, 7, () => true)], null, T); assert.equal(ev.plan.reason, 'cap');
+  assert.equal(RULES.cap, 10);
+}
+
+// ---------- API: días por semana, huecos y hábitos ----------
+{
+  r = await call('GET', '/api/state');
+  assert.equal(r.j.plan.slots, 3); assert.equal(r.j.plan.used, 1); assert.ok(r.j.plan.canAdd);
+  assert.equal(r.j.goals[0].per_week, 7);
+  assert.equal((await call('POST', '/api/goals', { name: 'Bici', per_week: 9 })).status, 400);
+  r = await call('POST', '/api/goals', { name: 'Bici', per_week: 3 }); assert.equal(r.status, 201); assert.equal(r.j.per_week, 3);
+  const bici = r.j;
+  assert.equal((await call('POST', '/api/goals', { name: 'Leer' })).status, 201);
+  r = await call('POST', '/api/goals', { name: 'Cuarto' }); assert.equal(r.status, 409); assert.equal(r.j.plan.reason, 'slots');
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 0 })).status, 400);
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 2 })).status, 200);
+  assert.equal((await call('GET', '/api/state')).j.goals.find((x) => x.id === bici.id).per_week, 2);
+  // Recordatorio de un objetivo de 2 días por semana: avisa si no se ha llegado a 2 esta semana
+  sql.prepare('UPDATE goals SET reminder = ?, last_reminded = NULL WHERE id = ?').run(now.hm, bici.id);
+  sql.prepare('UPDATE goals SET reminder = NULL WHERE id <> ?').run(bici.id);
+  let n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0 + 1);
+  // Semana ya cumplida (dos días marcados antes de hoy): no avisa
+  const { monday, addDays } = await import(ROOT + 'src/rules.js');
+  const mon = monday(today);
+  if (mon < addDays(today, -1)) {
+    sql.prepare("UPDATE goals SET created = '2026-01-01', last_reminded = NULL WHERE id = ?").run(bici.id);
+    sql.prepare('INSERT INTO days (goal_id, day, level) VALUES (?, ?, 3), (?, ?, 3)').run(bici.id, mon, bici.id, addDays(mon, 1));
+    n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0, 'semana cumplida: sin aviso');
+  }
+  // Los hábitos no avisan
+  sql.prepare("UPDATE goals SET habit_since = '2026-01-01', last_reminded = NULL WHERE id = ?").run(bici.id);
+  sql.prepare('DELETE FROM days WHERE goal_id = ?').run(bici.id);
+  n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0, 'un hábito no avisa');
+  // …y un hábito flojo vuelve a ser objetivo al cargar el estado (y vuelve a ocupar hueco)
+  sql.prepare("UPDATE goals SET created = '2026-01-01' WHERE id = ?").run(bici.id);
+  r = await call('GET', '/api/state');
+  assert.equal(r.j.goals.find((x) => x.id === bici.id).habit_since, null); assert.equal(r.j.plan.used, 3);
+}
+
 // Versión: la misma en la app, el service worker y el Worker
 {
   const app = fs.readFileSync(ROOT + 'public/index.html', 'utf8').match(/const VERSION='(\d+)'/)[1];

@@ -1,8 +1,10 @@
 # Cuadraditos
 
 Seguimiento diario de objetivos con la cuadrícula verde de GitHub: un cuadrado por día cumplido,
-más verde cuanto más esfuerzo (Poco, Normal, Bien, A tope). Varios objetivos y un recordatorio
-diario por objetivo con avisos nativos en el móvil (Web Push).
+más verde cuanto más de lo previsto (Lo mínimo, A medias, Cumplido, De más). Varios objetivos, cada uno
+con los días por semana que se quiera y su recordatorio con avisos nativos en el móvil (Web Push).
+Al principio hay 3 huecos para objetivos; se ganan más con constancia (hasta 5) y un objetivo mantenido
+mucho tiempo pasa a ser hábito y deja su hueco libre (reglas en `src/rules.js`).
 
 Todo corre en Cloudflare (plan gratuito), sin servidor propio:
 
@@ -23,15 +25,16 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
 - **Recordatorios**: cada 5 minutos el cron mira los objetivos cuya hora ya ha llegado hoy (hora de
   Madrid) y, si ese día aún no está marcado, avisa una sola vez. Solo dentro de la hora siguiente a
   la elegida. El aviso trae «Hecho» (marca Normal sin abrir la app) y «Elegir esfuerzo».
-- **D1** (`schema.sql`): `goals`, `days` (un registro por día marcado), `subs` (un móvil por fila).
+- **D1** (`schema.sql`): `goals`, `days` (un registro por día marcado), `subs` (un móvil por fila),
+  `accounts` (huecos ganados). Cambios para la base ya creada en `migrations/`.
 
 ## API
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/api/state` | Objetivos con sus días `{goals:[{id,name,created,reminder,days:{"AAAA-MM-DD":1-4}}], vapid}` |
-| POST | `/api/goals` `{name}` | Crear objetivo (máx. 20) |
-| PATCH | `/api/goals/<id>` `{name?, reminder?: "HH:MM"\|null}` | Renombrar / hora del recordatorio |
+| GET | `/api/state` | Objetivos con sus días `{goals:[{id,name,created,reminder,per_week,habit_since,days:{"AAAA-MM-DD":1-4}}], plan, earned, vapid}` |
+| POST | `/api/goals` `{name, per_week?}` | Crear objetivo (409 si no hay hueco libre) |
+| PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, reminder?: "HH:MM"\|null}` | Renombrar / días por semana / hora del recordatorio |
 | DELETE | `/api/goals/<id>` · POST `/api/goals/<id>/restore` | Eliminar (recuperable) / deshacer |
 | PUT | `/api/days` `{goal, day, level}` | Marcar un día (0 = quitar). No admite días futuros |
 | POST | `/api/push/subscribe` · `unsubscribe` · `test` | Avisos en este móvil |

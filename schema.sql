@@ -6,7 +6,9 @@ CREATE TABLE IF NOT EXISTS goals (
   reminder TEXT,
   last_reminded TEXT,
   sort INTEGER NOT NULL DEFAULT 0,
-  deleted_at INTEGER
+  deleted_at INTEGER,
+  per_week INTEGER NOT NULL DEFAULT 7,  -- días por semana (1–7), los que se quiera
+  habit_since TEXT                      -- fecha en que pasó a hábito; NULL = objetivo
 );
 CREATE INDEX IF NOT EXISTS goals_owner ON goals (owner);
 CREATE TABLE IF NOT EXISTS days (
@@ -23,3 +25,9 @@ CREATE TABLE IF NOT EXISTS subs (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS subs_owner ON subs (owner);
+-- Huecos para objetivos ganados por cada persona (al empezar, 3; nunca se pierden)
+CREATE TABLE IF NOT EXISTS accounts (
+  owner TEXT PRIMARY KEY,
+  slots INTEGER NOT NULL DEFAULT 3,
+  slot_at TEXT
+);
