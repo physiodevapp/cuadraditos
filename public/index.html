@@ -178,6 +178,14 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .when.hw span{flex:none}
 .howb{display:block;flex:0 1 auto;min-width:0;min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;color:var(--acc);font-weight:600;background:transparent;border:0;border-radius:6px;padding:12px 2px;margin:-12px -2px;text-decoration:underline dotted;text-underline-offset:3px}
 .rl small{color:var(--mute);font-weight:400}
+.howb.lvn{color:inherit;font-weight:inherit}
+.lvl div.cur{background:var(--soft)}
+.lvl small{font-size:14px;font-weight:400;color:var(--mute)}
+.wk{position:relative}
+.wk.met::before{content:'';position:absolute;z-index:-1;left:-1px;right:-1px;top:calc(16px + var(--g) - 2px);bottom:-2px;border-radius:5px;background:var(--acc);opacity:.35;pointer-events:none}
+.graph{isolation:isolate}
+.legend #yearInfo{overflow:hidden;text-overflow:ellipsis}
+.legend .lgb{flex:none}
 .rl .tick{color:var(--acc)}
 p.lab{margin-top:16px}
 .tab .hb{width:16px;height:16px;color:var(--acc);opacity:1}
@@ -423,9 +431,13 @@ function renderGraph(){
     $('scroller').addEventListener('scroll',onGraphScroll,{passive:true});
   }
   const tk=today(),d=gridStart();
-  let html='',yearCount=0;
+  // Objetivos de varios días por semana: las semanas cumplidas llevan un marco verde
+  const N=g.per_week||7,weekly=N<7;
+  let html='',yearCount=0,metCount=0;
   for(let w=0;w<WEEKS;w++){
     let cells='',start=-1,m=d.getMonth();
+    const wk0=key(d),wm=weekly&&wk0<=tk&&(s=>s.exp>0&&s.done>=s.exp)(weekOf(g,wk0));
+    if(wm)metCount++;
     for(let i=0;i<7;i++){
       const k=key(d),v=g.days[k]||0,fut=k>tk;
       if(v>0&&!fut)yearCount++;
@@ -434,10 +446,10 @@ function renderGraph(){
       cells+=`<button type="button" class="cell l${v}${fut?' fut':''}${k===sel?' sel':''}${k===tk?' today':''}" data-k="${k}" ${fut?'disabled tabindex="-1"':''} aria-label="${fmt(k)}: ${LV[v]}"></button>`;
       d.setDate(d.getDate()+1);
     }
-    html+=`<div class="wk"><span class="mo"${start>=0?' data-start="1"':''}>${MES[start>=0?start:m]}</span>${cells}</div>`;
+    html+=`<div class="wk${wm?' met':''}"${wm?' title="Semana cumplida"':''}><span class="mo"${start>=0?' data-start="1"':''}>${MES[start>=0?start:m]}</span>${cells}</div>`;
   }
   $('graph').innerHTML=html;
-  $('yearInfo').textContent=`${yearCount} ${yearCount===1?'día':'días'} en el último año`;
+  $('yearInfo').textContent=weekly?`${metCount} ${metCount===1?'semana cumplida':'semanas cumplidas'}`:`${yearCount} ${yearCount===1?'día':'días'} en el último año`;
   $('day').hidden=false;$('tip').hidden=false;
   if(fresh)layoutGraph();else updateMonths();
 }
@@ -448,8 +460,10 @@ function renderDay(){
   $('dayTitle').textContent=isT?'¿Cómo ha ido hoy?':'Corregir día';
   // Plan B: si el objetivo tiene alternativas, se ve (y se cambia) con cuál se hizo el día
   const alts=g.alts||[],how=g.hows?.[sel];
-  $('dayWhen').classList.toggle('hw',!!(v&&alts.length));
-  if(v&&alts.length)$('dayWhen').innerHTML=`<span>${esc(fmt(sel))} ·</span><button type="button" class="howb" id="how" aria-haspopup="dialog" aria-label="Cómo lo has hecho: ${esc(how||g.usual||'Como siempre')}">${esc(how||g.usual||'Como siempre')}</button>`;
+  $('dayWhen').classList.toggle('hw',!!v);
+  // El nombre del nivel abre «¿Qué significa cada color?»
+  if(v&&!alts.length){$('dayWhen').innerHTML=`<span>${isT?'Hoy, ':''}${esc(fmt(sel))} ·</span><button type="button" class="howb lvn" id="lvName" aria-haspopup="dialog" aria-label="${LV[v]}: qué significa cada color">${LV[v]}</button>`}
+  else if(v&&alts.length)$('dayWhen').innerHTML=`<span>${esc(fmt(sel))} ·</span><button type="button" class="howb" id="how" aria-haspopup="dialog" aria-label="Cómo lo has hecho: ${esc(how||g.usual||'Como siempre')}">${esc(how||g.usual||'Como siempre')}</button>`;
   else $('dayWhen').textContent=(isT?'Hoy, ':'')+fmt(sel)+' · '+LV[v];
   $('lv').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-l="${n}" aria-pressed="${v===n}"><i class="l${n}"></i>${LV[n]}</button>`).join('');
   $('clear').disabled=!v;$('goToday').hidden=isT;
@@ -610,7 +624,7 @@ ${g?'<button type="button" class="del" data-x="askDel">Eliminar objetivo</button
 </form>`;
 }
 function levelsHTML(){
-  return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">Cuánto de lo previsto has hecho ese día.</p><div class="lvl">${[4,3,2,1].map(n=>`<div><i class="l${n}"></i><p><b>${LV[n]}</b>${LVD[n]}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.</p>`;
+  return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">Cuánto de lo previsto has hecho ese día.</p><div class="lvl">${[4,3,2,1].map(n=>`<div${n===SH.cur?' class="cur"':''}><i class="l${n}"></i><p><b>${LV[n]}${n===SH.cur?' <small>· el de este día</small>':''}</b>${LVD[n]}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.</p>`;
 }
 // «+» sin poder añadir: por qué y qué falta para el siguiente hueco
 function planHTML(){
@@ -835,7 +849,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.p){pushAction(b.dataset.p);return}
   if(b.dataset.theme){setTheme(b.dataset.theme);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));return}
   if(b.id==='bell'){openPush();return}
-  if(b.id==='levels'){openSheet('levels');return}
+  if(b.id==='levels'||b.id==='lvName'){openSheet('levels',{cur:goal()?.days[sel]||0});return}
   if(b.id==='how'){openSheet('how');return}
   if(b.dataset.how!=null&&SH.kind==='how'){const v=b.dataset.how||null;closeSheet();setHow(v);return}
   if(b.dataset.rmalt!=null){SH.pbUsual=$('pbu').value;SH.pbAlts.splice(+b.dataset.rmalt,1);renderSheet();fitSheet();return}

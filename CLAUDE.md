@@ -90,6 +90,9 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
   que el desplazamiento (que encaja semana a semana) deje siempre columnas completas. Los nombres de
   mes solo se ven si caben enteros en lo visible (`updateMonths()`).
+  En objetivos de menos de 7 días por semana, cada semana cumplida lleva detrás un fondo verde tenue
+  (`.wk.met`) y la leyenda dice «N semanas cumplidas». Tocar el nombre del nivel del día (o la leyenda)
+  abre «¿Qué significa cada color?», con el nivel de ese día resaltado.
 - **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
   tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
