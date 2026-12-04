@@ -35,8 +35,11 @@ entran siempre por pull request revisada por Edu. El secreto VAPID se conserva e
 Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarlo aparte (MCP de
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
-Si cambia `public/sw.js` o cualquier archivo de la PWA, subir `CACHE` en `sw.js` (`cuadraditos-vN`)
-para que el móvil coja la versión nueva.
+Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
+nueva: `CACHE` en `sw.js` (`cuadraditos-vN`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · vN»)
+y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba.
+Si la app abierta ve en `/api/state` una versión mayor que la suya, avisa «Hay una versión nueva ·
+Actualizar» (no caduca; deslizarlo lo descarta hasta la próxima vez que se abra la app).
 
 ## Pruebas
 
@@ -62,8 +65,9 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 
 ## Cómo está hecha la interfaz (rediseño del 04-12)
 
-- **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: avisos (campana), objetivo (tocar la
-  pestaña activa, con «⋯»; «+ Objetivo» abre la misma hoja vacía) y confirmación de borrado.
+- **Una sola hoja inferior** (`#sheet`) cuyo contenido cambia: ajustes (campana: avisos y tema
+  Sistema/Claro/Oscuro, guardado en el móvil como `cd.theme` y aplicado en `<head>` sin parpadeo), objetivo (tocar la
+  pestaña activa, con «⋯»; el «+» redondo fijo al principio de la fila de pestañas abre la misma hoja vacía) y confirmación de borrado.
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
   Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
@@ -72,4 +76,6 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
   que el desplazamiento (que encaja semana a semana) deje siempre columnas completas. Los nombres de
   mes solo se ven si caben enteros en lo visible (`updateMonths()`).
+- **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
+  gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

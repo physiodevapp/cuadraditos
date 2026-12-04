@@ -100,4 +100,13 @@ assert.equal((await call('DELETE', '/api/goals/' + g.id)).status, 200);
 assert.equal((await call('GET', '/api/state')).j.goals.length, 0);
 assert.equal((await call('POST', '/api/goals/' + g.id + '/restore')).status, 200);
 assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
+// Versión: la misma en la app, el service worker y el Worker
+{
+  const app = fs.readFileSync(ROOT + 'public/index.html', 'utf8').match(/const VERSION='(\d+)'/)[1];
+  const sw = fs.readFileSync(ROOT + 'public/sw.js', 'utf8').match(/cuadraditos-v(\d+)/)[1];
+  const wk = fs.readFileSync(ROOT + 'src/worker.js', 'utf8').match(/APP_VERSION = '(\d+)'/)[1];
+  assert.equal(app, sw, 'VERSION de index.html y CACHE de sw.js deben coincidir');
+  assert.equal(app, wk, 'VERSION de index.html y APP_VERSION del Worker deben coincidir');
+  assert.equal((await call('GET', '/api/state')).j.version, wk);
+}
 console.log('Todas las pruebas pasan');
