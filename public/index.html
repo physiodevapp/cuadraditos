@@ -162,6 +162,20 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .rl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rl b{flex:none;font-weight:600}
 .rl b.no{color:var(--mute);font-weight:500}
+.seg.seven{grid-template-columns:repeat(7,minmax(0,1fr))}
+p.lab{margin-top:16px}
+.tab .hb{width:16px;height:16px;color:var(--acc);opacity:1}
+.tab.habit:not([aria-selected=true]){border-style:dashed}
+.hab{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.35;color:var(--mute)}
+.hab svg{flex:none;width:20px;height:20px;color:var(--acc)}
+.hab b{display:block;color:var(--ink);font-weight:600}
+.prl{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 14px}
+.pr+.pr{border-top:1px solid var(--line)}
+.pr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.pr b{font-weight:600;color:var(--mute)}
+.pr b.good{color:var(--acc)}
+.pr i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(var(--acc),var(--acc)) 0 0/var(--p) 100% no-repeat,var(--l0)}
 </style>
 </head>
 <body>
@@ -210,15 +224,15 @@ const today=()=>key(new Date());
 const p2=n=>String(n).padStart(2,'0');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let S={goals:store.get('cd.goals')||[]};
+let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='11';
+const VERSION='12';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
-const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active)};
+const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active);store.set('cd.plan',S.plan)};
 
 // ---------- API ----------
 async function api(method,path,body){
@@ -231,7 +245,13 @@ async function api(method,path,body){
 async function load(){
   try{
     const j=await api('GET','/api/state');
-    S.goals=j.goals;VAPID=j.vapid;checkVersion(j.version);store.set('cd.vapid',VAPID);loaded=true;cache();
+    // Cambios desde la última vez: objetivo que pasa a hábito (o vuelve) y hueco ganado
+    const was=Object.fromEntries(S.goals.map(g=>[g.id,!!g.habit_since])),msgs=[];
+    for(const g of j.goals)if(g.id in was&&was[g.id]!==!!g.habit_since)msgs.push(g.habit_since?`«${g.name}» ya es un hábito`:`«${g.name}» vuelve a ser objetivo`);
+    if(j.earned)msgs.push('Has ganado un hueco nuevo');
+    S.goals=j.goals;S.plan=j.plan;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
+    if(msgs.length)showToast(msgs.join(' · '));
+    checkVersion(j.version);
     $('sync').textContent='Sincronizado · v'+VERSION;
     render();scrollEnd();refreshBell();
   }catch(e){
@@ -307,15 +327,34 @@ function streaks(days){
   for(let i=0;i<30;i++){const v=days[key(t)]||0;if(v>0){m30++;eff+=v}t.setDate(t.getDate()-1)}
   return{cur,best,m30,avg:m30?eff/m30:0};
 }
+// Objetivos de varios días por semana: semanas cumplidas (la actual cuenta si ya está cumplida)
+const monK=k=>{const d=parse(k);d.setDate(d.getDate()-((d.getDay()+6)%7));return key(d)};
+const plusW=(w,n)=>{const d=parse(w);d.setDate(d.getDate()+7*n);return key(d)};
+function weekOf(g,w){
+  let done=0,av=0;const d=parse(w);
+  for(let i=0;i<7;i++){const k=key(d);if(k>=g.created){av++;if(g.days[k]>0)done++}d.setDate(d.getDate()+1)}
+  return{done,exp:Math.min(g.per_week,av)};
+}
+function weekStreaks(g){
+  const cw=monK(today()),c=weekOf(g,cw),met=s=>s.exp>0&&s.done>=s.exp;
+  let cur=met(c)?1:0;
+  for(let i=1;;i++){const s=weekOf(g,plusW(cw,-i));if(!met(s))break;cur++}
+  let best=0,run=0;
+  for(let w=monK(g.created);w<=cw;w=plusW(w,1)){const s=weekOf(g,w);if(met(s))best=Math.max(best,++run);else if(w<cw)run=0}
+  return{cur,best,done:c.done};
+}
+const pwText=n=>n>=7?'Todos los días':`${n} ${n===1?'día':'días'} a la semana, los que quieras`;
+const pct=r=>r==null?'–':Math.round(r*100)+'\u00a0%';
 function fmt(k,long){const d=parse(k);return long?`${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`:`${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`}
 // Lunes de la primera semana de la cuadrícula
 function gridStart(){const s=new Date();s.setHours(0,0,0,0);s.setDate(s.getDate()-((s.getDay()+6)%7)-(WEEKS-1)*7);return s}
 
 // ---------- Pintar ----------
+const HABIT='<svg class="hb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const DOTS='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 function renderTabs(){
   const g=goal();
-  $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}>${esc(x.name)}${on?DOTS:''}</button>`}).join('');
+  $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab${x.habit_since?' habit':''}" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}${x.habit_since?' aria-description="Hábito"':''}>${x.habit_since?HABIT:''}${esc(x.name)}${on?DOTS:''}</button>`}).join('');
   $('addGoal').hidden=!loaded;
 }
 
@@ -394,13 +433,19 @@ function renderDay(){
   $('dayWhen').textContent=(isT?'Hoy, ':'')+fmt(sel)+' · '+LV[v];
   $('lv').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-l="${n}" aria-pressed="${v===n}"><i class="l${n}"></i>${LV[n]}</button>`).join('');
   $('clear').disabled=!v;$('goToday').hidden=isT;
-  const s=streaks(g.days);
-  $('stats').innerHTML=[
+  const s=streaks(g.days),avg=s.avg?s.avg.toFixed(1).replace('.',','):'–';
+  const N=g.per_week||7,w=N<7?weekStreaks(g):null;
+  $('stats').innerHTML=(w?[
+    [w.cur,w.cur===1?'semana de racha':'semanas de racha',w.cur>0],
+    [w.best,'racha máxima'],
+    [`${w.done}/${N}`,'esta semana',w.done>=N],
+    [avg,'nivel medio (1–4)']
+  ]:[
     [s.cur,s.cur===1?'día de racha':'días de racha',s.cur>0],
     [s.best,'racha máxima'],
     [`${s.m30}/30`,'últimos 30 días'],
-    [s.avg?s.avg.toFixed(1).replace('.',','):'–','nivel medio (1–4)']
-  ].map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
+    [avg,'nivel medio (1–4)']
+  ]).map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
 }
 
 function render(){
@@ -434,19 +479,19 @@ async function confirmReminder(rem,msg){
   if(rem&&pushOK()&&Notification.permission!=='denied'&&!(await pushOn()))showToast(`Aviso a las ${rem}: activa los avisos`,openPush,'Activar');
   else showToast(msg);
 }
-async function addGoal(name,rem){
+async function addGoal(name,rem,pw){
   try{
-    const g=await api('POST','/api/goals',{name,created:today()});
+    const g=await api('POST','/api/goals',{name,created:today(),per_week:pw});
     S.goals.push(g);active=g.id;sel=today();cache();render();scrollEnd();
     if(rem){
       try{await api('PATCH','/api/goals/'+g.id,{reminder:rem});g.reminder=rem;cache();refreshBell()}
       catch(e){showToast('Creado, pero sin recordatorio: '+e.message);return}
     }
     confirmReminder(rem,`«${name}» creado`);
-  }catch(e){showToast('No se ha creado: '+e.message)}
+  }catch(e){showToast('No se ha creado: '+e.message);refreshPlan()}
 }
 async function patchGoal(g,data){
-  const old={name:g.name,reminder:g.reminder};
+  const old={name:g.name,reminder:g.reminder,per_week:g.per_week};
   Object.assign(g,data);cache();render();
   try{await api('PATCH','/api/goals/'+g.id,data);refreshBell();return true}
   catch(e){Object.assign(g,old);cache();render();showToast('No se ha guardado: '+e.message);return false}
@@ -496,7 +541,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.confirm?confirmHTML():goalHTML();
   $('shb').classList.toggle('cols',SH.kind==='push');
 }
 function afterSheet(first){
@@ -514,19 +559,26 @@ function pushHTML(){
   else if(Notification.permission==='denied')t='Están bloqueados en los ajustes del móvil: permite las notificaciones de Cuadraditos.';
   else if(SH.on){t='Activados en este móvil. Te aviso a la hora de cada objetivo si ese día aún no lo has marcado.';btns='<div class="two"><button type="button" data-p="off">Desactivar</button><button class="ok" type="button" data-p="test">Probar</button></div>'}
   else{t='Recibe en este móvil el recordatorio diario de cada objetivo.';btns='<button class="ok wide" type="button" data-p="on">Activar avisos</button>'}
-  const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
+  const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.habit_since?'<b class="no">Hábito</b>':g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
   const th=store.get('cd.theme')||'auto';
   const seg=[['auto','Sistema'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<button type="button" role="radio" data-theme="${v}" aria-checked="${th===v}">${l}</button>`).join('');
   return `<div class="pfix"><h2 id="shTitle">Avisos y tema</h2><p class="lab2 first" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div><p class="lab2">Avisos</p><p class="sub">${t}</p>${btns}</div>${list?`<div class="plist">${list}</div>`:''}`;
 }
+const remLab=()=>SH.pw<7?'Avisarme':'Avisarme cada día';
+const remSub=()=>!SH.on?'Sin aviso':byId(SH.goalId)?.habit_since?'En pausa mientras sea hábito':SH.pw<7?'Cada día hasta cumplir la semana, si aún no lo has marcado':'Si a esa hora aún no lo has marcado';
 function goalHTML(){
-  const g=byId(SH.goalId);
-  const sub=g?`Desde el ${fmt(g.created,true)}`:'Un cuadrado por cada día que lo cumplas.';
+  const g=byId(SH.goalId),p=S.plan;
+  let sub;
+  if(g)sub=`Desde el ${fmt(g.created,true)}`;
+  else{const free=p?Math.max(0,p.slots-p.used):0;sub='Un cuadrado por cada día que lo cumplas.'+(p?` Te ${free===1?'queda 1 hueco libre':`quedan ${free} huecos libres`}.`:'')}
+  const hab=g&&g.habit_since?`<p class="hab">${HABIT}<span><b>Hábito desde el ${esc(fmt(g.habit_since,true))}</b>No ocupa hueco ni te avisa. Si lo dejas unos días, vuelve a ser objetivo.</span></p>`:'';
   return `<form id="gform" novalidate autocomplete="off">
-<h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>
+<h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>${hab}
 <label class="lab" for="gname">Nombre</label>
 <input id="gname" maxlength="60" enterkeyhint="done" placeholder="Ej.: Estudiar 30 min" value="${esc(SH.name)}">
-<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span>Avisarme cada día<small id="remSub">${SH.on?'Si a esa hora aún no lo has marcado':'Sin aviso'}</small></span><i class="knob"></i></button>
+<p class="lab" id="pwLab">Días por semana · <span id="pwTxt">${pwText(SH.pw)}</span></p>
+<div class="seg seven" role="radiogroup" aria-labelledby="pwLab">${[1,2,3,4,5,6,7].map(n=>`<button type="button" role="radio" data-pw="${n}" aria-checked="${SH.pw===n}">${n}</button>`).join('')}</div>
+<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span><span id="remLab">${remLab()}</span><small id="remSub">${remSub()}</small></span><i class="knob"></i></button>
 <div id="remBox"${SH.on?'':' hidden'}>
 <div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
 <div class="wheels"><div class="band"></div>${wheelHTML('wh','Hora',24,1)}<span class="colon">:</span>${wheelHTML('wm','Minutos',12,5)}</div>
@@ -539,12 +591,35 @@ ${g?'<button type="button" class="del" data-x="askDel">Eliminar objetivo</button
 function levelsHTML(){
   return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">Cuánto de lo previsto has hecho ese día.</p><div class="lvl">${[4,3,2,1].map(n=>`<div><i class="l${n}"></i><p><b>${LV[n]}</b>${LVD[n]}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.</p>`;
 }
+// «+» sin poder añadir: por qué y qué falta para el siguiente hueco
+function planHTML(){
+  const p=S.plan;
+  if(p.reason==='cap')return `<h2 id="shTitle">Has llegado al máximo</h2><p class="sub">Puedes tener ${p.cap} entre objetivos y hábitos. Para empezar otro, elimina alguno.</p>`;
+  if(p.reason==='risk'){
+    const n=p.risk.map(id=>byId(id)).filter(Boolean).map(g=>`«${esc(g.name)}»`);
+    return `<h2 id="shTitle">Primero, recupera el ritmo</h2><p class="sub">${n.join(', ')} ${n.length>1?'van':'va'} flojo: por debajo del 70\u00a0% estas dos semanas o varios días seguidos sin hacerlo. Cuando se recupere, podrás empezar otro.</p>`;
+  }
+  const hab='Cuando un objetivo se convierte en hábito, deja su hueco libre.';
+  if(!p.next)return `<h2 id="shTitle">Sin huecos libres</h2><p class="sub">Llevas ${p.slots} objetivos a la vez, el máximo. ${hab}</p>`;
+  const objs=S.goals.filter(g=>!g.habit_since);
+  const rows=objs.map(g=>{const r=p.rates[g.id];return `<div class="pr"><span>${esc(g.name)}</span><b${r!=null&&r>=p.next.target?' class="good"':''}>${pct(r)}</b><i style="--p:${Math.round((r||0)*100)}%"></i></div>`}).join('');
+  const waits=[p.next.waitAge?`Al más reciente le faltan ${p.next.waitAge} ${p.next.waitAge===1?'día':'días'} para cumplir 3 semanas.`:'',p.next.waitGap?`Faltan ${p.next.waitGap} ${p.next.waitGap===1?'día':'días'} desde el último hueco ganado.`:''].filter(Boolean).map(t=>`<br>${t}`).join('');
+  return `<h2 id="shTitle">Sin huecos libres</h2><p class="sub">Tienes tus ${p.slots} huecos ocupados. Gana otro con todos al ${pct(p.next.target)} en las últimas ${p.next.weeks} semanas:</p><div class="prl">${rows}</div><p class="note">${hab}${waits}</p>`;
+}
+// Al tocar «+»: con la información guardada se abre al momento; luego se comprueba con el servidor
+async function refreshPlan(){
+  try{
+    const j=await api('GET','/api/state');S.plan=j.plan;cache();
+    if(SH.kind==='plan')S.plan.canAdd?openSheet('goal',newState()):(renderSheet(),fitSheet());
+    else if(SH.kind==='goal'&&!SH.goalId&&!S.plan.canAdd&&!SH.name)openSheet('plan');
+  }catch(e){}
+}
 function confirmHTML(){
   const g=byId(SH.goalId);
   return `<h2 id="shTitle">¿Eliminar «${esc(g?g.name:'')}»?</h2><p class="sub">Se borra con todo su historial. Podrás deshacerlo justo después.</p><div class="two"><button type="button" data-x="noDel">Cancelar</button><button class="danger" type="button" data-x="confirmDel">Eliminar</button></div>`;
 }
-const goalState=g=>({goalId:g.id,name:g.name,on:!!g.reminder,val:g.reminder||'21:00'});
-const newState=()=>({goalId:null,name:'',on:true,val:'21:00'});
+const goalState=g=>({goalId:g.id,name:g.name,on:!!g.reminder,val:g.reminder||'21:00',pw:g.per_week||7});
+const newState=()=>({goalId:null,name:'',on:true,val:'21:00',pw:7});
 // Tema: Sistema (sigue al móvil), Claro u Oscuro. Se guarda solo en este móvil.
 function setTheme(t){
   store.set('cd.theme',t);
@@ -586,22 +661,24 @@ function onWheelScroll(){
 }
 function remHint(){
   const h=$('remHint');if(!h)return;
-  h.hidden=!(SH.on&&pushOK()&&!$('bell').classList.contains('on'));
+  h.hidden=!(SH.on&&pushOK()&&!$('bell').classList.contains('on'))||!!byId(SH.goalId)?.habit_since;
 }
 async function saveGoalSheet(){
   const inp=$('gname'),name=inp.value.trim();
   if(!name){inp.classList.add('bad');inp.focus();return}
-  const rem=SH.on?SH.val:null,id=SH.goalId;
+  const rem=SH.on?SH.val:null,id=SH.goalId,pw=SH.pw;
   closeSheet();
-  if(!id)return addGoal(name,rem);
+  if(!id)return addGoal(name,rem,pw);
   const g=byId(id);if(!g)return;
   const data={};
   if(name!==g.name)data.name=name;
   if(rem!==(g.reminder||null))data.reminder=rem;
+  if(pw!==(g.per_week||7))data.per_week=pw;
   if(!Object.keys(data).length)return;
   if(!(await patchGoal(g,data)))return;
   if('reminder' in data)confirmReminder(rem,rem?`Te recordaré a las ${rem}`:'Recordatorio quitado');
   else showToast('Guardado');
+  if('per_week' in data)refreshPlan();
 }
 
 // Arrastrar la hoja hacia abajo: se cierra si pasa de un tercio o va rápida; si no, rebota
@@ -695,14 +772,18 @@ document.addEventListener('click',e=>{
   if(b.id==='bell'){openPush();return}
   if(b.id==='levels'){openSheet('levels');return}
   if(b.id==='upd'){location.reload();return}
-  if(b.id==='addGoal'||b.id==='firstGoal'){openSheet('goal',newState());return}
+  if(b.id==='addGoal'||b.id==='firstGoal'){if(S.plan&&!S.plan.canAdd&&S.goals.length)openSheet('plan');else openSheet('goal',newState());refreshPlan();return}
+  if(b.dataset.pw){
+    SH.pw=+b.dataset.pw;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));
+    $('pwTxt').textContent=pwText(SH.pw);$('remLab').textContent=remLab();$('remSub').textContent=remSub();return;
+  }
   if(b.id==='relogin'){location.reload();return}
   if(b.id==='clear'){setLevel(0);return}
   if(b.id==='goToday'){sel=today();render();scrollEnd();return}
   if(b.id==='undo'&&toastFn&&!$('toast').dataset.dragged){const f=toastFn;hideToast();f();return}
   if(b.id==='remSw'){
     SH.on=!SH.on;b.setAttribute('aria-checked',SH.on);$('remBox').hidden=!SH.on;
-    $('remSub').textContent=SH.on?'Si a esa hora aún no lo has marcado':'Sin aviso';
+    $('remSub').textContent=remSub();
     if(SH.on)placeWheels();remHint();fitSheet();return;
   }
   const x=b.dataset.x;

@@ -1,8 +1,9 @@
 # Cuadraditos — contexto del proyecto
 
 Proyecto personal de Edu (GitHub: physiodevapp). Seguimiento diario de objetivos con la cuadrícula
-verde de GitHub: un cuadrado por día cumplido, más verde cuanto más esfuerzo (1 Poco, 2 Normal,
-3 Bien, 4 A tope). Varios objetivos, cada uno con su recordatorio diario por Web Push.
+verde de GitHub: un cuadrado por día hecho, más verde cuanto más de lo previsto (1 Lo mínimo,
+2 A medias, 3 Cumplido, 4 De más; se consulta tocando la leyenda «Menos … Más»). Varios objetivos,
+cada uno con N días por semana (1–7, los que se quiera) y su recordatorio por Web Push.
 
 Edu trabaja desde el móvil (Android) con pantalla externa y teclado, sin entorno local: todo debe
 poder hacerse desde el navegador. Se escribe en español (código comentado en español, textos de la
@@ -18,14 +19,23 @@ app en español de España, 24 h).
   `PUBLIC_PATHS` del Worker y a esa app de Access.** `workers.dev` desactivado.
 - El Worker comprueba la firma del token de Access (`Cf-Access-Jwt-Assertion`, RS256 con las claves
   de `ACCESS_TEAM`) en cada petición; el correo del token es el dueño de los datos.
-- **D1 `cuadraditos`** (`schema.sql`): `goals`, `days` (`level` 1–4; 0 = sin fila), `subs`.
+- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week` y `habit_since`), `days` (`level` 1–4;
+  0 = sin fila), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
   Los objetivos se borran con `deleted_at` (recuperables con «Deshacer»).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
   secreto `VAPID_PRIVATE_JWK` del Worker (generada dentro de Cloudflare; nunca en el repo).
   Si se cambia el par de claves, todos los móviles tienen que volver a activar los avisos.
 - **Recordatorios**: a la hora de cada objetivo (hora de Madrid), solo si ese día no está marcado,
-  una vez al día y solo dentro de la hora siguiente. Acciones del aviso: «Hecho» (marca Normal desde
-  el service worker) y «Elegir esfuerzo» (abre la app en ese día).
+  una vez al día y solo dentro de la hora siguiente. Con N < 7 días por semana, solo mientras no se haya
+  llegado a N esa semana (lunes a domingo). Los hábitos no avisan. Acciones del aviso: «Hecho» (marca
+  Cumplido desde el service worker) y «Elegir esfuerzo» (abre la app en ese día).
+- **Constancia** (`src/rules.js`, números en `RULES`): 3 huecos para objetivos al empezar, hasta 5; tope
+  de 10 entre objetivos y hábitos. Se gana un hueco con todos los huecos llenos, cada objetivo ≥ 80 % en
+  4 semanas, el más nuevo con ≥ 21 días y 14 días desde el último hueco; nunca se pierde. Hábito: ≥ 66 días,
+  ≥ 90 % en 8 semanas y ≥ 30 días hechos (no ocupa hueco ni avisa). Recaída (vuelve a objetivo; si es un
+  objetivo, impide añadir otro): < 70 % en 2 semanas o, si es diario, 5 días seguidos sin hacer.
+  Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
+  Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
 
 ## Despliegue
