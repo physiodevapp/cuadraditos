@@ -109,7 +109,13 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .sheet.bounce{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
 .grab{flex:none;height:26px;display:grid;place-items:center;cursor:grab}
 .grab::before{content:'';width:40px;height:5px;border-radius:3px;background:var(--line)}
-.shb{overflow:auto;overscroll-behavior:contain;padding:0 20px max(20px,env(safe-area-inset-bottom))}
+.shb{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px max(20px,env(safe-area-inset-bottom))}
+/* «Avisos y tema»: título, tema, avisos y botones fijos; solo la lista de objetivos se desplaza, en su recuadro */
+.shb.cols{display:flex;flex-direction:column;overflow:hidden}
+.pfix{flex:none}
+.pfix .lab2.first{margin-top:8px}
+.plist{flex:0 1 auto;min-height:100px;margin-top:16px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid var(--line);border-radius:12px}
+.plist .rl{margin:0;border:0;border-radius:0}
 .sheet.scrolls .shb{touch-action:pan-y}
 .shb h2{font-size:21px;line-height:1.25;margin:0 0 2px;font-weight:700;overflow-wrap:anywhere}
 .shb .sub{color:var(--mute);font-size:15px;margin:0 0 6px}
@@ -196,7 +202,7 @@ let S={goals:store.get('cd.goals')||[]};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='10';
+const VERSION='11';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -479,6 +485,7 @@ function closeSheet(){
 }
 function renderSheet(){
   $('shb').innerHTML=SH.kind==='push'?pushHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').classList.toggle('cols',SH.kind==='push');
 }
 function afterSheet(first){
   const sh=$('sheet');
@@ -498,7 +505,7 @@ function pushHTML(){
   const list=S.goals.length?`<div class="rl">${S.goals.map(g=>`<button type="button" data-edit="${esc(g.id)}"><span>${esc(g.name)}</span>${g.reminder?`<b>${esc(g.reminder)}</b>`:'<b class="no">Sin hora</b>'}</button>`).join('')}</div>`:'';
   const th=store.get('cd.theme')||'auto';
   const seg=[['auto','Sistema'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<button type="button" role="radio" data-theme="${v}" aria-checked="${th===v}">${l}</button>`).join('');
-  return `<h2 id="shTitle">Avisos y tema</h2><p class="sub">${t}</p>${list}${btns}<p class="lab2" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div>`;
+  return `<div class="pfix"><h2 id="shTitle">Avisos y tema</h2><p class="lab2 first" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div><p class="lab2">Avisos</p><p class="sub">${t}</p>${btns}</div>${list?`<div class="plist">${list}</div>`:''}`;
 }
 function goalHTML(){
   const g=byId(SH.goalId);
@@ -590,6 +597,7 @@ let drag=null,noClick=false;
     if(e.button>0||!SH.kind)return;
     if(e.target.closest('.wheel,input'))return;
     if(sh.classList.contains('scrolls')&&!e.target.closest('.grab'))return;
+    const pl=e.target.closest('.plist');if(pl&&pl.scrollHeight>pl.clientHeight+1)return; // la lista se desplaza: no arrastrar desde ella
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,dy:0,on:false,t:e.timeStamp,v:0};
   });
   sh.addEventListener('pointermove',e=>{
