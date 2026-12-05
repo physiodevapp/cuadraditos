@@ -59,7 +59,7 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .mo.on{visibility:visible}
 .cell{width:var(--c);height:var(--c);min-height:0;padding:0;border-radius:3px;border:1px solid light-dark(#1f232812,#ffffff0d)}
 .cell.fut{visibility:hidden}
-.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--ink)} /* por dentro: no invade el hueco entre cuadraditos */
 .cell.today:not(.sel){box-shadow:inset 0 0 0 1.5px var(--acc)}
 .legend{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:6px;white-space:nowrap}
 .legend .sw{display:inline-flex;gap:3px;vertical-align:middle;margin:0 6px}
@@ -258,7 +258,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='16';
+const VERSION='17';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
