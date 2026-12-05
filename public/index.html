@@ -258,7 +258,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='14';
+const VERSION='15';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -373,7 +373,8 @@ function weekStreaks(g){
   for(let w=monK(g.created);w<=cw;w=plusW(w,1)){const s=weekOf(g,w);if(met(s))best=Math.max(best,++run);else if(w<cw)run=0}
   return{cur,best,done:c.done};
 }
-const pwText=n=>n>=7?'Todos los días':`${n} ${n===1?'día':'días'} a la semana, los que quieras`;
+// Siempre en una línea, para que la hoja no cambie de alto al elegir (el número ya se ve en el selector)
+const pwText=n=>n>=7?'Todos los días':'Los que quieras';
 const pct=r=>r==null?'–':Math.round(r*100)+'\u00a0%';
 function fmt(k,long){const d=parse(k);return long?`${d.getDate()} de ${MES[d.getMonth()]} de ${d.getFullYear()}`:`${DIA[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`}
 // Lunes de la primera semana de la cuadrícula
@@ -617,8 +618,8 @@ function pushHTML(){
   const seg=[['auto','Sistema'],['light','Claro'],['dark','Oscuro']].map(([v,l])=>`<button type="button" role="radio" data-theme="${v}" aria-checked="${th===v}">${l}</button>`).join('');
   return `<div class="pfix"><h2 id="shTitle">Avisos y tema</h2><p class="lab2 first" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div><p class="lab2">Avisos</p><p class="sub">${t}</p>${btns}</div>${list?`<div class="plist">${list}</div>`:''}`;
 }
-const remLab=()=>SH.pw<7?'Avisarme':'Avisarme cada día';
-const remSub=()=>!SH.on?'Sin aviso':byId(SH.goalId)?.habit_since?'En pausa mientras sea hábito':SH.pw<7?'Cada día hasta cumplir la semana, si aún no lo has marcado':'Si a esa hora aún no lo has marcado';
+const remLab=()=>'Avisarme';
+const remSub=()=>!SH.on?'Sin aviso':byId(SH.goalId)?.habit_since?'En pausa mientras sea hábito':SH.pw<7?'Hasta cumplir la semana, si falta hoy':'Si a esa hora aún no lo has marcado';
 function goalHTML(){
   const g=byId(SH.goalId),p=S.plan;
   let sub;
