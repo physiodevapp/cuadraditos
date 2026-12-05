@@ -37,6 +37,13 @@ export function week(g, w) {
   return { done, exp: Math.min(g.per_week, avail) };
 }
 
+// Días que pide la semana de «day»: N, o menos si el objetivo empezó a mitad de semana
+// (empezado en sábado con 3 por semana: esa semana pide 2). Lo usan los recordatorios.
+export function weekTarget(perWeek, created, day) {
+  const m = monday(day), start = created > m ? created : m;
+  return Math.min(perWeek, 7 - daysBetween(m, start));
+}
+
 // Porcentaje cumplido en las últimas n semanas completas, más la actual si ya está cumplida
 // (una semana a medias no cuenta como fallo). null si aún no hay al menos una semana de datos.
 export function rate(g, today, n) {

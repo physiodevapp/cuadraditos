@@ -2,7 +2,7 @@
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
-import { evaluate, monday } from './rules.js';
+import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText } from './ai.js';
 
 const APP_VERSION = '17';
@@ -260,7 +260,7 @@ async function api(req, env, url, owner) {
 async function reminders(env) {
   const now = madridNow();
   const due = (await env.DB.prepare(
-    `SELECT g.id, g.owner, g.name, g.reminder, g.per_week FROM goals g
+    `SELECT g.id, g.owner, g.name, g.created, g.reminder, g.per_week FROM goals g
      WHERE g.deleted_at IS NULL AND g.habit_since IS NULL AND g.reminder IS NOT NULL AND g.reminder <= ?1
        AND (g.last_reminded IS NULL OR g.last_reminded < ?2)`
   ).bind(now.hm, now.date).all()).results;
@@ -275,12 +275,15 @@ async function reminders(env) {
     const done = await env.DB.prepare('SELECT level FROM days WHERE goal_id = ?1 AND day = ?2').bind(g.id, now.date).first();
     if (done) continue;
     // Varios días por semana: solo mientras no se haya llegado a los de esta semana
+    // (la primera semana pide menos si el objetivo empezó a mitad de semana, como en las reglas)
     let body = 'Aún no has marcado hoy. ¿Cómo ha ido?';
     if (g.per_week < 7) {
+      const from = g.created > monday(now.date) ? g.created : monday(now.date);
+      const target = weekTarget(g.per_week, g.created, now.date);
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM days WHERE goal_id = ?1 AND day >= ?2 AND day <= ?3')
-        .bind(g.id, monday(now.date), now.date).first('n');
-      if (n >= g.per_week) continue;
-      body = `Llevas ${n} de ${g.per_week} esta semana. ¿Cómo ha ido hoy?`;
+        .bind(g.id, from, now.date).first('n');
+      if (n >= target) continue;
+      body = `Llevas ${n} de ${target} esta semana. ¿Cómo ha ido hoy?`;
     }
     subsByOwner[g.owner] ??= (await env.DB.prepare('SELECT * FROM subs WHERE owner = ?1').bind(g.owner).all()).results;
     for (const sub of subsByOwner[g.owner]) {

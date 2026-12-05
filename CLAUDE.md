@@ -37,7 +37,8 @@ app en español de España, 24 h).
   el cambio de nombre se permite.
 - **Recordatorios**: a la hora de cada objetivo (hora de Madrid), solo si ese día no está marcado,
   una vez al día y solo dentro de la hora siguiente. Con N < 7 días por semana, solo mientras no se haya
-  llegado a N esa semana (lunes a domingo). Los hábitos no avisan. Acciones del aviso: «Hecho» (marca
+  llegado a N esa semana (lunes a domingo; la primera semana pide menos si se empezó a mitad, `weekTarget`:
+  empezado en sábado con 3 por semana, pide 2 y el aviso dice «Llevas 1 de 2»). Los hábitos no avisan. Acciones del aviso: «Hecho» (marca
   Cumplido desde el service worker) y «Elegir esfuerzo» (abre la app en ese día).
 - **Constancia** (`src/rules.js`, números en `RULES`): 3 huecos para objetivos al empezar, hasta 5; tope
   de 10 entre objetivos y hábitos. Se gana un hueco con todos los huecos llenos, cada objetivo ≥ 80 % en
