@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import assert from 'assert';
+import { shortReason } from '../src/ai.js';
 const ROOT = new URL('..', import.meta.url).pathname;
 const worker = (await import(ROOT + 'src/worker.js')).default;
 // Simula el binding ASSETS de Workers static assets con los archivos de public/
@@ -54,8 +55,8 @@ globalThis.fetch = async (url, o) => {
     if (claudeDown) return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }), { status: 529 });
     const data = JSON.parse(body.messages[0].content.replace(/<\/?datos>/g, ''));
     const out = 'nombre_nuevo' in data
-      ? { same: !/sentadillas/i.test(data.nombre_nuevo), reason: 'Es fuerza, no cardio.' }
-      : { suggestions: ['Comba', 'comba', 'Marcha en el sitio.', 'Elíptica', 'Escaleras', 'Remo'] };
+      ? { same: !/sentadillas/i.test(data.nombre_nuevo), reason: 'Pasa de un objetivo de ejercicio cardiovascular a uno de fuerza, así que el propósito cambia.' }
+      : { proposito: 'cardio', suggestions: ['Comba', 'comba', 'Marcha en el sitio.', 'Hacer elíptica', 'Escaleras', 'Remo'] };
     return new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: body.model,
       content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: 'end_turn', stop_sequence: null,
       usage: { input_tokens: 10, output_tokens: 10 } }), { headers: { 'Content-Type': 'application/json' } });
@@ -219,6 +220,8 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   const c = claudeCalls.at(-1);
   assert.equal(c.key, 'sk-prueba'); assert.equal(c.body.model, 'claude-haiku-5-5');
   assert.ok(!JSON.stringify(c.body).includes('edu@x.com'), 'no se envía el correo');
+  assert.ok(!('proposito' in r.j), 'el propósito no llega a la app');
+  assert.ok(c.body.output_config.format.schema.required.includes('proposito'));
   assert.equal((await call('POST', '/api/suggest', { name: '' })).status, 400);
   // Renombrar con el mismo propósito: se guarda
   assert.equal((await call('PATCH', '/api/goals/' + id, { name: 'Cardio 40 min' })).status, 200);
@@ -228,7 +231,10 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(claudeCalls.length, n);
   // Otro propósito: 409 con el motivo y no cambia nada (ni lo que venía en la misma petición)
   r = await call('PATCH', '/api/goals/' + id, { name: 'Sentadillas', per_week: 4 });
-  assert.equal(r.status, 409); assert.equal(r.j.verdict.same, false); assert.ok(r.j.verdict.reason);
+  assert.equal(r.status, 409); assert.equal(r.j.verdict.same, false);
+  assert.equal(r.j.verdict.reason, '', 'razón demasiado larga: mejor ninguna que media frase');
+  assert.equal(shortReason('Es lectura, no ejercicio.'), 'Es lectura, no ejercicio');
+  assert.equal(shortReason('Es fuerza y no cardio, porque trabaja la musculatura de las piernas sin elevar el pulso'), 'Es fuerza y no cardio');
   let g = (await call('GET', '/api/state')).j.goals.find((x) => x.id === id);
   assert.equal(g.name, 'cardio 40 MIN'); assert.notEqual(g.per_week, 4);
   // Si la IA falla, el cambio se permite; la sugerencia da error

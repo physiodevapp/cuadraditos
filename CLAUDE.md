@@ -29,7 +29,9 @@ app en español de España, 24 h).
 - **IA** (`src/ai.js`, `@anthropic-ai/sdk`, modelo `claude-haiku-5-5`, salidas JSON con esquema): «✨ Sugerir»
   alternativas del plan B (`POST /api/suggest`) y juicio al renombrar (PATCH con `name`: si el propósito
   cambia, 409 `{verdict}` y la hoja «¿Es otro objetivo?» con Cancelar | Crear nuevo, que ocupa hueco y deja
-  el original igual). Cambios triviales (mayúsculas, tildes, puntuación) no se consultan. Solo se envían
+  el original igual). Cambios triviales (mayúsculas, tildes, puntuación) no se consultan. Al sugerir, la IA fija antes
+  el propósito («cardio») y solo propone alternativas de ese tipo, de 1 a 3 palabras; la razón del 409 va
+  en 3–6 palabras y, si pasa de 60 caracteres, se recorta a su primera parte o no se muestra (`shortReason`). Solo se envían
   nombre, forma habitual y alternativas; nunca el correo ni los días. Clave: secreto `ANTHROPIC_API_KEY`
   del Worker (la creó Edu; nunca en el repo ni en el chat). Sin clave o con fallo: «Sugerir» da 503/502 y
   el cambio de nombre se permite.
