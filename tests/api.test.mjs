@@ -123,6 +123,14 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(monday(T), '2026-11-30');
   const mk = (id, ago, pw, on) => { const g = { id, created: addDays(T, -ago), per_week: pw, habit_since: null, days: {} };
     for (let i = 0; i <= ago; i++) { const k = addDays(T, -i); if (on(k, i)) g.days[k] = 3; } return g; };
+  // Semana objetivo: empezado en sábado con 3 por semana pide 2 esa semana; la siguiente, 3
+  const { weekTarget } = await import(ROOT + 'src/rules.js');
+  assert.equal(weekTarget(3, '2026-12-05', '2026-12-05'), 2);
+  assert.equal(weekTarget(3, '2026-12-05', '2026-12-06'), 2);
+  assert.equal(weekTarget(3, '2026-12-05', '2026-12-07'), 3);
+  assert.equal(weekTarget(3, '2026-12-06', '2026-12-06'), 1, 'empezado en domingo: 1');
+  assert.equal(weekTarget(2, '2026-12-03', '2026-12-04'), 2, 'jueves: quedan 4 días, pide los 2');
+  assert.equal(weekTarget(3, '2026-01-01', '2026-12-04'), 3);
   // Diario, 70 días todos hechos: pasa a hábito
   const d70 = mk('a', 70, 7, () => true);
   assert.ok(habitReady(d70, T));
