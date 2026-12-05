@@ -91,6 +91,8 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   pestaña activa, con «⋯»; el «+» redondo fijo al principio de la fila de pestañas abre la misma hoja vacía) y confirmación de borrado.
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
+  Volver da un paso atrás en las pantallas interiores (`goBack()`: «Cómo lo haces», confirmación de borrado y
+  «¿Es otro objetivo?» vuelven al objetivo) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
   Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
   En «Avisos y tema» el orden es título, Tema, Avisos (texto y botones) y la lista de objetivos; todo
   fijo salvo la lista, que se desplaza dentro de su recuadro (desde ella no se arrastra la hoja).
@@ -106,6 +108,8 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
   tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
   sube «¿Cómo lo has hecho?». «Hecho» desde el aviso cuenta como la forma habitual.
+  Las sugerencias de la IA se recuerdan mientras la app está abierta (por objetivo, nombre y forma habitual);
+  un chip usado se oculta y vuelve si se quita esa alternativa.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

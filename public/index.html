@@ -19,7 +19,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mona Sans",sy
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px}
 button:disabled{opacity:.4;cursor:default}
-button:focus-visible,input:focus-visible,.wheel:focus-visible,.sheet:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible,input:focus-visible,.wheel:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input{width:100%;min-height:48px;font-size:17px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px}
 input.bad{border-color:var(--warn)}
 .l0{background:var(--l0)}.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3)}.l4{background:var(--l4)}
@@ -103,9 +103,9 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 #upd::before{content:"·";color:var(--mute);font-weight:400;margin-right:1px}
 #upd[hidden]{display:none}
 #upd i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
-.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(calc(-50% + var(--dx,0px)),180%);touch-action:pan-y;user-select:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s;width:max-content;max-width:calc(100vw - 24px);z-index:40}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(calc(-50% + var(--dx,0px)),180%);touch-action:none;user-select:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s,opacity .2s;width:max-content;max-width:calc(100vw - 24px);z-index:40}
 .toast.on{transform:translate(calc(-50% + var(--dx,0px)),0)}
-.toast.drag{transition:none}
+.toast.drag{transition:none;will-change:transform,opacity}
 .toast.out{transition:transform .2s,opacity .2s;opacity:0}
 .toast button{flex:none;background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
 
@@ -258,7 +258,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='15';
+const VERSION='16';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
@@ -317,22 +317,24 @@ let toastWait=3500,TD=null;
   const t=$('toast');
   t.addEventListener('pointerdown',e=>{
     if(!t.classList.contains('on'))return;
-    TD={x:e.clientX,y:e.clientY,t:performance.now(),dx:0,on:false,id:e.pointerId};clearTimeout(toastT);
+    TD={x:e.clientX,y:e.clientY,t:performance.now(),dx:0,on:false,id:e.pointerId,w:t.offsetWidth,lx:e.clientX,lt:performance.now(),v:0};clearTimeout(toastT);
   });
   t.addEventListener('pointermove',e=>{
     if(!TD||e.pointerId!==TD.id)return;
     const dx=e.clientX-TD.x;
     if(!TD.on){if(Math.abs(dx)<8)return;if(Math.abs(e.clientY-TD.y)>Math.abs(dx)){TD=null;armToast();return}
       TD.on=true;t.classList.add('drag');t.setPointerCapture(e.pointerId)}
-    TD.dx=dx;t.style.setProperty('--dx',dx+'px');t.style.opacity=Math.max(.2,1-Math.abs(dx)/t.offsetWidth);
+    // Velocidad de los últimos movimientos (no la media desde el principio): un gesto rápido al final cuenta
+    const now=performance.now(),dt=now-TD.lt;if(dt>0){TD.v=.6*TD.v+.4*(e.clientX-TD.lx)/dt;TD.lx=e.clientX;TD.lt=now}
+    TD.dx=dx;t.style.setProperty('--dx',dx+'px');t.style.opacity=Math.max(.2,1-Math.abs(dx)/TD.w);
   });
   const end=e=>{
     if(!TD||e.pointerId!==TD.id)return;
     const d=TD;TD=null;t.classList.remove('drag');t.style.opacity='';
     if(!d.on){armToast();return}
     t.dataset.dragged='1';setTimeout(()=>delete t.dataset.dragged,0);
-    const v=Math.abs(d.dx)/(performance.now()-d.t);
-    if(e.type!=='pointercancel'&&(Math.abs(d.dx)>t.offsetWidth/3||v>.6)){
+    const fast=Math.abs(d.v)>.5&&Math.sign(d.v)===Math.sign(d.dx);
+    if(e.type!=='pointercancel'&&(Math.abs(d.dx)>d.w/3||fast)){
       t.classList.add('out');t.style.setProperty('--dx',(d.dx>0?1:-1)*innerWidth+'px');toastFn=null;
       // Ya fuera de la pantalla: se recoloca abajo sin animación (si no, volvería a verse
       // cruzando en diagonal hasta su sitio).
@@ -546,7 +548,7 @@ async function patchGoal(g,data,sheet){
     refreshBell();return true;
   }catch(e){
     Object.assign(g,old);cache();render();
-    if(e.status===409&&e.data?.verdict){hideToast();openSheet('other',{...sheet,from:g.name,reason:e.data.verdict.reason});return false}
+    if(e.status===409&&e.data?.verdict){hideToast();openSheet('other',{...sheet,goalId:g.id,from:g.name,reason:e.data.verdict.reason});return false}
     showToast('No se ha guardado: '+e.message);return false;
   }
 }
@@ -578,9 +580,27 @@ function openSheet(kind,state={}){
     sh.getBoundingClientRect();
     sh.classList.add('open');sc.classList.add('open');
     $('main').inert=true;
-    if('CloseWatcher' in window){try{watcher=new CloseWatcher();watcher.onclose=()=>{watcher=null;closeSheet()}}catch(e){watcher=null}}
+    armBack();
   }
   afterSheet(!was);
+}
+// Gesto de volver (CloseWatcher): un paso atrás si hay adónde volver; si no, se cierra la hoja.
+// Arrastrarla o tocar fuera siempre la cierra entera.
+function armBack(){
+  if(!('CloseWatcher' in window))return;
+  try{watcher=new CloseWatcher();watcher.onclose=()=>{watcher=null;if(goBack())armBack();else closeSheet()}}catch(e){watcher=null}
+}
+function goBack(){
+  if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
+  if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return true}
+  if(SH.kind==='other'&&byId(SH.goalId)){backToGoal();return true}
+  return false;
+}
+// De «¿Es otro objetivo?» a la hoja del objetivo, con lo que se había escrito
+function backToGoal(){
+  const g=byId(SH.goalId),st=SH;
+  openSheet('goal',{...goalState(g),name:st.name,on:st.rem!=null,val:st.rem||g.reminder||'21:00',pw:st.pw,usual:st.usual||'',alts:[...(st.alts||[])]});
+  $('sheet').focus({preventScroll:true});
 }
 function closeSheet(){
   if(!SH.kind)return;
@@ -681,7 +701,7 @@ function planBHTML(){
   const add=a.length<4?`<div class="addalt"><input id="pba" value="${esc(SH.pbNew||'')}" maxlength="40" enterkeyhint="enter" placeholder="${a.length?'Otra alternativa':'Ej.: marcha en el sitio'}" aria-label="Nueva alternativa"><button type="button" data-x="addAlt" aria-label="Añadir alternativa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>`:'';
   return `<form id="pbform" novalidate autocomplete="off"><h2 id="shTitle">Cómo lo haces</h2><p class="sub">Decide ahora qué vale si un día no puedes hacerlo como siempre.</p>
 <label class="lab" for="pbu">Normalmente</label><input id="pbu" maxlength="40" enterkeyhint="next" placeholder="Ej.: bici" value="${esc(SH.pbUsual)}">
-<div class="labrow"><p class="lab">Alternativas que también valen${a.length?` · ${a.length} de 4`:''}</p><button type="button" class="sug" data-x="suggest"${SH.sugBusy||a.length>=4?' disabled':''}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>${SH.sugBusy?'Pensando…':'Sugerir'}</button></div>${rows?`<div class="alts">${rows}</div>`:''}${add}${a.length<4&&SH.sugs?.some(t=>!a.some(x=>x.toLowerCase()===t.toLowerCase()))?`<div class="chips" aria-label="Sugerencias">${SH.sugs.map((t,i)=>a.some(x=>x.toLowerCase()===t.toLowerCase())?'':`<button type="button" data-sug="${i}">+ ${esc(t)}</button>`).join('')}</div>`:''}
+<div class="labrow"><p class="lab">También valen${a.length?` · ${a.length} de 4`:''}</p><button type="button" class="sug" data-x="suggest"${SH.sugBusy||a.length>=4?' disabled':''}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>${SH.sugBusy?'Pensando…':'Sugerir'}</button></div>${rows?`<div class="alts">${rows}</div>`:''}${add}${a.length<4&&SH.sugs?.some(t=>!a.some(x=>x.toLowerCase()===t.toLowerCase()))?`<div class="chips" aria-label="Sugerencias">${SH.sugs.map((t,i)=>a.some(x=>x.toLowerCase()===t.toLowerCase())?'':`<button type="button" data-sug="${i}">+ ${esc(t)}</button>`).join('')}</div>`:''}
 <div class="two"><button type="button" data-x="pbCancel">Cancelar</button><button class="ok" type="submit">Aceptar</button></div></form>`;
 }
 function addAlt(){
@@ -691,7 +711,7 @@ function addAlt(){
   if(!SH.pbAlts.some(x=>x.toLowerCase()===t.toLowerCase()))SH.pbAlts.push(t);
   SH.pbNew='';renderSheet();fitSheet();$('pba')?.focus({preventScroll:true});
 }
-function pbOpen(){SH.name=$('gname').value;SH.pbUsual=SH.usual;SH.pbAlts=[...SH.alts];SH.pbNew='';SH.sugs=null;SH.sugBusy=false;SH.view='planb';renderSheet();afterSheet();$('sheet').focus({preventScroll:true})}
+function pbOpen(){SH.name=$('gname').value;SH.pbUsual=SH.usual;SH.pbAlts=[...SH.alts];SH.pbNew='';SH.sugs=sugMemo.get(sugKey(SH.usual))||null;SH.sugBusy=false;SH.view='planb';renderSheet();afterSheet();$('sheet').focus({preventScroll:true})}
 function pbClose(ok){
   if(ok){const p=$('pba');if(p&&p.value.trim()){addAlt()}SH.usual=$('pbu').value.trim().replace(/\s+/g,' ');SH.alts=SH.pbAlts}
   SH.view=null;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});
@@ -700,13 +720,16 @@ function pbClose(ok){
 function otherHTML(){
   return `<h2 id="shTitle">¿Es otro objetivo?</h2><p class="sub">«${esc(SH.name)}» no parece lo mismo que «${esc(SH.from)}»${SH.reason?`: ${esc(SH.reason.replace(/\.$/,'').replace(/^./,c=>c.toLowerCase()))}`:''}.</p><p class="note" style="margin-top:4px">Si lo renombras, se quedaría con un historial que no es suyo. Puedes crearlo como objetivo nuevo; «${esc(SH.from)}» sigue igual.</p><div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="button" data-x="asNew">Crear nuevo</button></div>`;
 }
-// Sugerencias de alternativas (IA)
+// Sugerencias de alternativas (IA). Se recuerdan mientras la app esté abierta (por objetivo, nombre y
+// forma habitual): cerrar la hoja sin querer no obliga a volver a pedirlas.
+const sugMemo=new Map();
+const sugKey=(usual)=>[SH.goalId||'nuevo',SH.name.trim().toLowerCase(),String(usual||'').trim().toLowerCase()].join('|');
 async function suggest(){
   if(SH.sugBusy)return;
   SH.pbUsual=$('pbu').value;SH.pbNew=$('pba')?.value||'';SH.sugBusy=true;renderSheet();fitSheet();
   try{
     const j=await api('POST','/api/suggest',{name:SH.name,usual:SH.pbUsual.trim(),alts:SH.pbAlts});
-    SH.sugs=j.suggestions||[];
+    SH.sugs=j.suggestions||[];sugMemo.set(sugKey(SH.pbUsual),SH.sugs);
     if(!SH.sugs.length)showToast('No se me ocurren más alternativas');
   }catch(e){showToast(e.status===503?'Las sugerencias aún no están activadas':'No se pudo sugerir ahora')}
   SH.sugBusy=false;
@@ -891,7 +914,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.sug!=null){
     const t=SH.sugs[+b.dataset.sug];SH.pbUsual=$('pbu').value;SH.pbNew=$('pba')?.value||'';
     if(t&&SH.pbAlts.length<4&&!SH.pbAlts.some(x=>x.toLowerCase()===t.toLowerCase()))SH.pbAlts.push(t);
-    SH.sugs.splice(+b.dataset.sug,1);renderSheet();fitSheet();return;
+    renderSheet();fitSheet();return;
   }
   if(b.dataset.rmalt!=null){SH.pbNew=$('pba')?.value||'';SH.pbUsual=$('pbu').value;SH.pbAlts.splice(+b.dataset.rmalt,1);renderSheet();fitSheet();return}
   if(b.id==='upd'){location.reload();return}
@@ -933,7 +956,7 @@ document.addEventListener('keydown',e=>{
   }
   // Intro en «Otra alternativa» la añade (no acepta toda la hoja)
   if(e.key==='Enter'&&e.target.id==='pba'){e.preventDefault();SH.pbUsual=$('pbu').value;addAlt();return}
-  if(e.key==='Escape'&&SH.kind&&!watcher)closeSheet();
+  if(e.key==='Escape'&&SH.kind&&!watcher){if(!goBack())closeSheet()}
 });
 if('ResizeObserver' in window)new ResizeObserver(()=>layoutGraph()).observe($('board'));
 if(document.fonts)document.fonts.ready.then(updateMonths);
