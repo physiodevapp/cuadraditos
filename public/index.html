@@ -105,6 +105,7 @@ footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 #upd i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(calc(-50% + var(--dx,0px)),180%);touch-action:none;user-select:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;font-size:15px;transition:transform .2s,opacity .2s;width:max-content;max-width:calc(100vw - 24px);z-index:40}
 .toast.on{transform:translate(calc(-50% + var(--dx,0px)),0)}
+.toast:has(#undo[hidden]){padding-right:16px} /* sin acción: texto centrado (mismo margen a los dos lados) */
 .toast.drag{transition:none;will-change:transform,opacity}
 .toast.out{transition:transform .2s,opacity .2s;opacity:0}
 .toast button{flex:none;background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
@@ -258,7 +259,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='17';
+const VERSION='18';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 const goal=()=>S.goals.find(g=>g.id===active)||S.goals[0]||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
