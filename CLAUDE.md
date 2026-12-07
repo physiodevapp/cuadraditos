@@ -111,6 +111,11 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   sube «¿Cómo lo has hecho?». «Hecho» desde el aviso cuenta como la forma habitual.
   Las sugerencias de la IA se recuerdan mientras la app está abierta (por objetivo, nombre y forma habitual);
   un chip usado se oculta y vuelve si se quita esa alternativa.
+- **Premio al marcar** (`celebrate()`): el cuadrado del día hace «pop» con una onda del color del nivel y vibra
+  un toque. Si con esa marca se cumple la semana (objetivos de menos de 7 días), la columna se llena de verde y
+  destella, saltan cuadraditos de los cuatro verdes (nunca multicolor; no salen del recuadro), «N/N esta semana»
+  rebota y el aviso dice «¡Semana cumplida! · N de N». Deshacer no celebra. Sin sonido. Solo transform/opacidad:
+  nada cambia de tamaño; con «reducir movimiento» no hay animación.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.
