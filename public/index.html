@@ -243,6 +243,21 @@ p.lab{margin-top:16px}
 .ptl{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
 .pt{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;min-height:56px}
 .pt+.pt{border-top:1px solid var(--line)}
+/* v21: cada punto se toca para ver su detalle (nombre completo); «Repasar en Claude» abre el proyecto */
+button.pt{width:100%;border:0;border-radius:0;background:transparent;text-align:left;color:inherit}
+a.wide{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;text-decoration:none}
+a.wide svg{width:18px;height:18px}
+.pdt{font-size:21px;line-height:1.3;font-weight:700;margin:0 0 4px;overflow-wrap:anywhere}
+.pd{border:1px solid var(--line);border-radius:12px;margin-top:14px}
+.pd>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 14px}
+.pd>div+div{border-top:1px solid var(--line)}
+.pd span{font-weight:600}
+.pd small{display:block;color:var(--mute);font-size:14px;font-weight:400;line-height:1.3}
+.pd em{font-style:normal;font-weight:600;color:var(--mute);white-space:nowrap}
+.pd em.ok2{color:var(--acc)}
+.boxes{display:flex;gap:4px;flex:none}
+.boxes i{width:14px;height:14px;border-radius:3px;background:var(--l0);border:1px solid var(--line)}
+.boxes i.on{background:var(--acc);border-color:var(--acc)}
 .pt>span{min-width:0}
 .pt b{display:block;font-weight:600;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt small{display:block;color:var(--mute);font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -313,7 +328,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='20';
+const VERSION='21';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -564,6 +579,8 @@ function renderDay(){
 
 // Repasos: «Hoy toca repasar» con una fila por proyecto (un cuadradito por punto de la agenda de hoy)
 const RES={acierto:'Acierto',pista:'Pista',fallo:'Fallo'};
+const EVERY=['','Se repasa cada día','Cada 3 días','Cada semana','Cada 2 semanas','Cada mes','Cada 2 meses'];
+const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
 function repStreaks(g){
   // Como la racha de un objetivo diario, pero los días sin nada previsto (borde discontinuo) no la rompen
@@ -723,6 +740,7 @@ function armBack(){
   try{watcher=new CloseWatcher();watcher.onclose=()=>{watcher=null;if(goBack())armBack();else closeSheet()}}catch(e){watcher=null}
 }
 function goBack(){
+  if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return true}
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
   if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return true}
   if(SH.kind==='other'&&byId(SH.goalId)){backToGoal();return true}
@@ -893,17 +911,30 @@ const DS=['dom','lun','mar','mié','jue','vie','sáb'];
 function repHTML(){
   const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);
   if(!p)return '<h2 id="shTitle">Sin datos</h2><p class="sub">Vuelve a abrir la app para ponerla al día.</p>';
+  const go=p.url?`<a class="ok wide" href="${esc(p.url)}" target="_blank" rel="noopener">Repasar en Claude${EXT}</a>`:'';
+  const pt=SH.pt!=null&&p.items.find(x=>x.id===SH.pt);
+  if(pt)return repPtHTML(p,pt,go);
   const it=x=>{
     const box=x.resultado&&x.caja_antes!=null&&x.caja_antes!==x.caja?`caja ${x.caja_antes} → ${x.caja}`:`caja ${x.caja}`;
     const r=x.resultado?RES[x.resultado]||x.resultado:'Pendiente';
-    return `<div class="pt"><i class="${resCls(x.resultado)}"></i><span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${esc(x.bloque)} · ${box}</small></span><em${x.resultado==='acierto'?' class="ok2"':''}>${x.extra?'Extra · ':''}${esc(r)}</em></div>`;
+    return `<button class="pt" type="button" data-pt="${esc(x.id)}"><i class="${resCls(x.resultado)}"></i><span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${esc(x.bloque)} · ${box}</small></span><em${x.resultado==='acierto'?' class="ok2"':''}>${x.extra?'Extra · ':''}${esc(r)}</em></button>`;
   };
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
   return `<h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>
 ${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div>`:'<p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
-<p class="note">${p.activos} ${p.activos===1?'activo':'activos'} · ${p.retirados} ${p.retirados===1?'retirado':'retirados'} · ${p.nuevos} por dar de alta${p.late?` · ${late(p.late)}`:''}</p>`;
+<p class="note">${p.activos} ${p.activos===1?'activo':'activos'} · ${p.retirados} ${p.retirados===1?'retirado':'retirados'} · ${p.nuevos} por dar de alta${p.late?` · ${late(p.late)}`:''}</p>${go}`;
+}
+// Detalle de un punto (tocar su fila): nombre completo, caja, ★ y cómo va hoy. Volver regresa a la lista.
+function repPtHTML(p,x,go){
+  const c=Math.max(1,Math.min(6,x.caja||1));
+  const moved=x.resultado&&x.caja_antes!=null&&x.caja_antes!==x.caja?`<small>Caja ${x.caja_antes} → ${x.caja}</small>`:'';
+  const hoy=x.resultado?esc(RES[x.resultado]||x.resultado):'Pendiente';
+  return `<p class="pdt" id="shTitle">${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</p><p class="sub">${esc(p.name)} · ${esc(x.bloque)}</p>
+<div class="pd"><div><span>Caja ${c} de 6<small>${EVERY[c]}</small></span><span class="boxes" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<i${i<=c?' class="on"':''}></i>`).join('')}</span></div>
+${x.star?'<div><span>Clave <span class="star">★</span><small>Necesita 2 aciertos seguidos para subir</small></span></div>':''}
+<div><span>${x.extra?'Hoy, fuera de la agenda':'Hoy'}${moved}</span><em${x.resultado==='acierto'?' class="ok2"':''}>${hoy}</em></div></div>${go}`;
 }
 // Ajustes de los repasos (tocar la pestaña activa): aviso diario, máximo por proyecto y altas al día
 const repSetState=()=>{const a=S.rep?.ajustes||{};return{on:!!a.hora,val:a.hora||'11:00',max:a.max||3,altas:a.altas??3}};
@@ -1080,6 +1111,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){if(goal()?.rep){repDay(b.dataset.k);return}sel=b.dataset.k;render();return}
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});return}
+  if(b.dataset.pt&&SH.kind==='rep'){SH.pt=b.dataset.pt;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return}
   if(b.dataset.st){
     const k=b.dataset.st,[lo,hi]=LIM[k];SH[k]=Math.max(lo,Math.min(hi,SH[k]+ +b.dataset.d));
     $('st-'+k).textContent=SH[k];b.parentElement.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.d<0?SH[k]<=lo:SH[k]>=hi);return;
