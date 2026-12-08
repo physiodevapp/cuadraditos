@@ -1,5 +1,5 @@
 // Service worker de Cuadraditos: abre rápido sin red y enseña los recordatorios.
-const CACHE = 'cuadraditos-v19';
+const CACHE = 'cuadraditos-v20';
 const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-badge.png'];
 
 self.addEventListener('install', (e) => {
@@ -26,14 +26,14 @@ self.addEventListener('fetch', (e) => {
   }).catch(() => caches.match(req, { ignoreSearch: url.pathname === '/' }).then((m) => m || Response.error())));
 });
 
-// Recordatorio: {title, body, tag, goal, day}
+// Recordatorio: {title, body, tag, goal, day}; aviso de repasos: {title, body, tag, open: 'rep'} (sin acciones)
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
   const opts = {
     body: d.body || '', tag: d.tag || 'cuadraditos', renotify: true,
     icon: '/icon-192.png', badge: '/icon-badge.png',
-    data: { goal: d.goal || null, day: d.day || null },
+    data: { goal: d.goal || d.open || null, day: d.day || null },
   };
   if (d.goal) opts.actions = [{ action: 'done', title: 'Hecho' }, { action: 'open', title: 'Elegir esfuerzo' }];
   e.waitUntil(self.registration.showNotification(d.title || 'Cuadraditos', opts));
