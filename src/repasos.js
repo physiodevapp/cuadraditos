@@ -34,7 +34,8 @@ export async function setAjuste(env, clave, valor) {
 
 // Agenda del día: por proyecto, hasta `max` puntos en total. Primero lo pendiente (más atrasado,
 // después ★, después caja más baja); después las altas (puntos sin ningún repaso) en los huecos
-// libres, como mucho `altas` al día, empezando por los ★. INSERT OR IGNORE: repetir no duplica.
+// libres, como mucho `altas` al día, por orden de `proximo` (que en ellas solo ordena). Las altas
+// esperando turno no cuentan como atrasados. INSERT OR IGNORE: repetir no duplica.
 export async function genAgenda(env, day, aj) {
   const projs = (await env.DB.prepare('SELECT DISTINCT proyecto FROM puntos WHERE activo = 1').all()).results.map((r) => r.proyecto);
   for (const p of projs) {
@@ -42,11 +43,12 @@ export async function genAgenda(env, day, aj) {
       .bind(day, p).first('n');
     let room = aj.max - have;
     if (room <= 0) continue;
-    const base = 'SELECT p.id FROM puntos p WHERE p.activo = 1 AND p.proyecto = ?1 AND p.proximo <= ?2 AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?2)';
-    const pend = (await env.DB.prepare(`${base} AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.caja, p.id LIMIT ?3`)
+    const base = 'SELECT p.id FROM puntos p WHERE p.activo = 1 AND p.proyecto = ?1 AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?2)';
+    const pend = (await env.DB.prepare(`${base} AND p.proximo <= ?2 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.caja, p.id LIMIT ?3`)
       .bind(p, day, room).all()).results;
     room -= pend.length;
-    const nuevos = room > 0 && aj.altas > 0 ? (await env.DB.prepare(`${base} AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.estrella DESC, p.creado, p.id LIMIT ?3`)
+    // Altas: en el orden de `proximo` (en ellas solo ordena: entran en cuanto hay hueco)
+    const nuevos = room > 0 && aj.altas > 0 ? (await env.DB.prepare(`${base} AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.creado, p.id LIMIT ?3`)
       .bind(p, day, Math.min(room, aj.altas)).all()).results : [];
     for (const r of [...pend, ...nuevos]) {
       await env.DB.prepare('INSERT OR IGNORE INTO agenda (fecha, punto_id) VALUES (?1, ?2)').bind(day, r.id).run();

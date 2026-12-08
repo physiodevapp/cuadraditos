@@ -337,6 +337,13 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal((await call('PATCH', '/api/repasos', { hora: null })).status, 200);
   assert.equal((await call('GET', '/api/state')).j.repasos.ajustes.hora, null, 'sin aviso');
   assert.equal((await call('PATCH', '/api/repasos', { max: 3 }, 'otra@x.com')).status, 404);
+  // Altas: por orden de `proximo` aunque sea futuro (solo ordena) y antes que la ★
+  await call('PATCH', '/api/repasos', { altas: 1 });
+  P('x1', 'prueba', addDays(T, 10), 1); P('x2', 'prueba', addDays(T, 2));
+  sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
+  r = (await call('GET', '/api/state')).j.repasos;
+  assert.ok(ag(T).includes('x2') && !ag(T).includes('x1'));
+  assert.equal(r.projects.find((p) => p.id === 'prueba').late, 0, 'las altas en espera no son atrasados');
 }
 
 // Versión: la misma en la app, el service worker y el Worker
