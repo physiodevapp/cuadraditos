@@ -256,6 +256,30 @@ a.wide svg{width:18px;height:18px}
 .pd em{font-style:normal;font-weight:600;color:var(--mute);white-space:nowrap}
 .pd em.ok2{color:var(--acc)}
 .boxes{display:flex;gap:4px;flex:none}
+/* v22: leyenda «Fallo ■■■ Acierto ⓘ» bajo los puntos y su hoja «¿Qué significa cada cosa?» */
+.rlg{display:flex;justify-content:flex-end;margin:4px -10px 0 0}
+.rlg button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;color:var(--mute);font-size:13px;padding:0 10px}
+.rlg .sw{display:inline-flex;gap:3px}
+.rlg .sw i{width:12px;height:12px;border-radius:3px}
+.rlg svg{width:16px;height:16px;margin-left:2px}
+.lvl+.lvl{margin-top:10px}
+.lvl i.st{display:grid;place-items:center;font-size:24px;font-style:normal;background:transparent}
+.lvl i.bx{display:flex;gap:2px;align-items:flex-end;background:transparent}
+.lvl i.bx span{flex:1;border-radius:2px;background:var(--acc)}
+.lvl i.tx{display:grid;place-items:center;background:var(--soft);font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}
+/* Cuadraditos de cada proyecto, en la hoja de colores de la cuadrícula (dos columnas: cabe sin desplazar) */
+.pk{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pk div{display:flex;gap:10px;align-items:center;padding:10px 12px}
+.pk div:nth-child(n+3){border-top:1px solid var(--line)}
+.pk div:nth-child(even){border-left:1px solid var(--line)}
+.pk i{flex:none;width:22px;height:22px;border-radius:5px}
+.pk p{margin:0;font-size:13px;color:var(--mute);line-height:1.3}
+.pk b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+/* Paso entre pantallas de la misma hoja: adelante entra desde la derecha, atrás desde la izquierda */
+.shb.nf{animation:navf .18s ease-out}
+.shb.nb{animation:navb .18s ease-out}
+@keyframes navf{from{opacity:0;transform:translateX(16px)}}
+@keyframes navb{from{opacity:0;transform:translateX(-16px)}}
 .boxes i{width:14px;height:14px;border-radius:3px;background:var(--l0);border:1px solid var(--line)}
 .boxes i.on{background:var(--acc);border-color:var(--acc)}
 .pt>span{min-width:0}
@@ -328,7 +352,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='21';
+const VERSION='22';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -579,6 +603,7 @@ function renderDay(){
 
 // Repasos: «Hoy toca repasar» con una fila por proyecto (un cuadradito por punto de la agenda de hoy)
 const RES={acierto:'Acierto',pista:'Pista',fallo:'Fallo'};
+const INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>';
 const EVERY=['','Se repasa cada día','Cada 3 días','Cada semana','Cada 2 semanas','Cada mes','Cada 2 meses'];
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
@@ -739,10 +764,15 @@ function armBack(){
   if(!('CloseWatcher' in window))return;
   try{watcher=new CloseWatcher();watcher.onclose=()=>{watcher=null;if(goBack())armBack();else closeSheet()}}catch(e){watcher=null}
 }
+// Cambio de pantalla dentro de la hoja: un deslizamiento corto (adelante desde la derecha, atrás desde la izquierda).
+// Solo transform/opacidad; con «reducir movimiento» no se anima. La altura de la hoja no se anima.
+function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offsetWidth;b.classList.add(dir>0?'nf':'nb')}
+function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 function goBack(){
-  if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return true}
+  if(SH.kind==='rep'&&SH.leg){SH.leg=false;step(-1);return true}
+  if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;step(-1);return true}
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
-  if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return true}
+  if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
   if(SH.kind==='other'&&byId(SH.goalId)){backToGoal();return true}
   return false;
 }
@@ -750,7 +780,7 @@ function goBack(){
 function backToGoal(){
   const g=byId(SH.goalId),st=SH;
   openSheet('goal',{...goalState(g),name:st.name,on:st.rem!=null,val:st.rem||g.reminder||'21:00',pw:st.pw,usual:st.usual||'',alts:[...(st.alts||[])]});
-  $('sheet').focus({preventScroll:true});
+  slide(-1);$('sheet').focus({preventScroll:true});
 }
 function closeSheet(){
   if(!SH.kind)return;
@@ -816,7 +846,9 @@ ${g?'<button type="button" class="del" data-x="askDel">Eliminar objetivo</button
 }
 function levelsHTML(){
   const rp=goal()?.rep;
-  return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">${rp?'Cuánto de lo previsto has repasado ese día, entre los dos proyectos. Los fallos no bajan el color.':'Cuánto de lo previsto has hecho ese día.'}</p><div class="lvl">${[4,3,2,1].map(n=>`<div${n===SH.cur?' class="cur"':''}><i class="l${n}"></i><p><b>${LV[n]}${n===SH.cur?' <small>· el de este día</small>':''}</b>${LVD[n]}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.${rp?' Los días sin nada previsto (borde discontinuo) no la rompen.':''}</p>`;
+  const d=n=>rp&&n===4?'Más de lo previsto: repasaste algo extra.':LVD[n];
+  const pk=rp?`<p class="lab2">Los cuadraditos de cada proyecto</p><div class="pk">${[[0,'Pendiente','Sin repasar'],[1,'Fallo','A la caja 1'],[2,'Pista','Misma caja'],[3,'Acierto','Sube de caja']].map(([l,b,t])=>`<div><i class="l${l}"></i><p><b>${b}</b>${t}</p></div>`).join('')}</div>`:'';
+  return `<h2 id="shTitle">¿Qué significa cada color?</h2><p class="sub">${rp?'Cuánto de lo previsto has repasado ese día, entre los dos proyectos. Los fallos no bajan el color.':'Cuánto de lo previsto has hecho ese día.'}</p><div class="lvl">${[4,3,2,1].map(n=>`<div${n===SH.cur?' class="cur"':''}><i class="l${n}"></i><p><b>${LV[n]}${n===SH.cur?' <small>· el de este día</small>':''}</b>${d(n)}</p></div>`).join('')}</div><p class="note">Cualquier color cuenta como día hecho para la racha.${rp?' Los días sin nada previsto (borde discontinuo) no la rompen.':''}</p>${pk}`;
 }
 // «+» sin poder añadir: por qué y qué falta para el siguiente hueco
 function planHTML(){
@@ -863,10 +895,10 @@ function addAlt(){
   if(!SH.pbAlts.some(x=>x.toLowerCase()===t.toLowerCase()))SH.pbAlts.push(t);
   SH.pbNew='';renderSheet();fitSheet();$('pba')?.focus({preventScroll:true});
 }
-function pbOpen(){SH.name=$('gname').value;SH.pbUsual=SH.usual;SH.pbAlts=[...SH.alts];SH.pbNew='';SH.sugs=sugMemo.get(sugKey(SH.usual))||null;SH.sugBusy=false;SH.view='planb';renderSheet();afterSheet();$('sheet').focus({preventScroll:true})}
+function pbOpen(){SH.name=$('gname').value;SH.pbUsual=SH.usual;SH.pbAlts=[...SH.alts];SH.pbNew='';SH.sugs=sugMemo.get(sugKey(SH.usual))||null;SH.sugBusy=false;SH.view='planb';step(1)}
 function pbClose(ok){
   if(ok){const p=$('pba');if(p&&p.value.trim()){addAlt()}SH.usual=$('pbu').value.trim().replace(/\s+/g,' ');SH.alts=SH.pbAlts}
-  SH.view=null;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});
+  SH.view=null;step(-1);
 }
 // Cambio de nombre que la IA ve como otro propósito: no se renombra; se puede crear como nuevo
 function otherHTML(){
@@ -912,6 +944,7 @@ function repHTML(){
   const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);
   if(!p)return '<h2 id="shTitle">Sin datos</h2><p class="sub">Vuelve a abrir la app para ponerla al día.</p>';
   const go=p.url?`<a class="ok wide" href="${esc(p.url)}" target="_blank" rel="noopener">Repasar en Claude${EXT}</a>`:'';
+  if(SH.leg)return repLegHTML();
   const pt=SH.pt!=null&&p.items.find(x=>x.id===SH.pt);
   if(pt)return repPtHTML(p,pt,go);
   const it=x=>{
@@ -922,9 +955,18 @@ function repHTML(){
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
   return `<h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>
-${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div>`:'<p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
+${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
 <p class="note">${p.activos} ${p.activos===1?'activo':'activos'} · ${p.retirados} ${p.retirados===1?'retirado':'retirados'} · ${p.nuevos} por dar de alta${p.late?` · ${late(p.late)}`:''}</p>${go}`;
+}
+// «¿Qué significa cada cosa?» (tocar «Fallo ■■■ Acierto ⓘ»). Volver regresa al proyecto.
+function repLegHTML(){
+  const row=(i,b,t)=>`<div>${i}<p><b>${b}</b>${t}</p></div>`;
+  const bars=[20,35,50,65,82,100].map(h=>`<span style="height:${h}%"></span>`).join('');
+  return `<h2 id="shTitle">¿Qué significa cada cosa?</h2><p class="sub">Lo apunta Claude al repasar en el proyecto.</p>
+<div class="lvl">${row('<i class="l0"></i>','Pendiente','Toca hoy y aún no lo has repasado.')}${row('<i class="l3"></i>','Acierto','Sube de caja: vuelve más tarde.')}${row('<i class="l2"></i>','Pista','Se queda en su caja.')}${row('<i class="l1"></i>','Fallo','Vuelve a la caja 1: mañana otra vez.')}</div>
+<div class="lvl">${row('<i class="st star">★</i>','Clave','Necesita 2 aciertos seguidos para subir.')}${row(`<i class="bx" aria-hidden="true">${bars}</i>`,'Caja 1 a 6','Cada día, 3 días, semana, 2 semanas, mes, 2 meses. Un acierto en la 6 lo retira.')}${row('<i class="tx">+1</i>','Extra','Repasado fuera de lo de hoy. Suma al día; solo un fallo lo cambia de caja.')}</div>
+<p class="note">Por dar de alta: puntos sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.</p>`;
 }
 // Detalle de un punto (tocar su fila): nombre completo, caja, ★ y cómo va hoy. Volver regresa a la lista.
 function repPtHTML(p,x,go){
@@ -1067,6 +1109,7 @@ let drag=null,noClick=false;
   $('scrim').addEventListener('click',closeSheet);
 }
 addEventListener('resize',()=>{if(SH.kind)fitSheet()});
+for(const ev of ['animationend','animationcancel'])$('shb').addEventListener(ev,e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('nf','nb')});
 
 // ---------- Avisos (Web Push) ----------
 const pushOK=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -1111,7 +1154,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){if(goal()?.rep){repDay(b.dataset.k);return}sel=b.dataset.k;render();return}
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});return}
-  if(b.dataset.pt&&SH.kind==='rep'){SH.pt=b.dataset.pt;renderSheet();afterSheet();$('sheet').focus({preventScroll:true});return}
+  if(b.dataset.pt&&SH.kind==='rep'){SH.pt=b.dataset.pt;step(1);return}
   if(b.dataset.st){
     const k=b.dataset.st,[lo,hi]=LIM[k];SH[k]=Math.max(lo,Math.min(hi,SH[k]+ +b.dataset.d));
     $('st-'+k).textContent=SH[k];b.parentElement.querySelectorAll('button').forEach(x=>x.disabled=x.dataset.d<0?SH[k]<=lo:SH[k]>=hi);return;
@@ -1158,8 +1201,9 @@ document.addEventListener('click',e=>{
   else if(x==='pbCancel')pbClose(false);
   else if(x==='suggest')suggest();
   else if(x==='asNew'){const st={...SH};closeSheet();addGoal(st.name,st.rem,st.pw,st.usual,st.alts)}
-  else if(x==='askDel'){SH.name=$('gname').value;SH.confirm=true;renderSheet();afterSheet();$('sheet').focus({preventScroll:true})}
-  else if(x==='noDel'){SH.confirm=false;renderSheet();afterSheet()}
+  else if(x==='askDel'){SH.name=$('gname').value;SH.confirm=true;step(1)}
+  else if(x==='noDel'){SH.confirm=false;step(-1)}
+  else if(x==='repLeg'&&SH.kind==='rep'){SH.leg=true;step(1)}
   else if(x==='confirmDel'){const g=byId(SH.goalId);closeSheet();if(g)deleteGoal(g)}
 });
 document.addEventListener('input',e=>{if(e.target.id==='gname'){SH.name=e.target.value;e.target.classList.remove('bad')}});
