@@ -47,7 +47,7 @@ app en español de España, 24 h).
   objetivo, impide añadir otro): < 70 % en 2 semanas o, si es diario, 5 días seguidos sin hacer.
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
-- **Repasos** (`src/repasos.js`, v20): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
+- **Repasos** (`src/repasos.js`, v20–21): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
   «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 4). Tablas `puntos`,
   `repasos`, `agenda` y `ajustes` (sin `owner`: solo las ve el correo de `ajustes.dueno`, que no va en el repo).
   Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
@@ -58,7 +58,9 @@ app en español de España, 24 h).
   fallos no bajan el color; los días sin nada previsto salen con borde discontinuo y no rompen la racha. Aviso diario a
   `hora_aviso` (11:00) si queda algo, con atrasados si pasan de 2 días de máximo (`aviso_enviado`). Pestaña «Repasos»
   (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
-  próximos 7 días; tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
+  próximos 7 días; tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
+  las dos llevan «Repasar en Claude ↗», que abre el proyecto (`url_<proyecto>` en `ajustes`, solo
+  `https://claude.ai/project/<uuid>`; sin fila no hay botón; las URL no van en el repo); tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
 
@@ -106,7 +108,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
   Volver da un paso atrás en las pantallas interiores (`goBack()`: «Cómo lo haces», confirmación de borrado y
-  «¿Es otro objetivo?» vuelven al objetivo) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
+  «¿Es otro objetivo?» vuelven al objetivo; el detalle de un punto de Repasos vuelve a su proyecto) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
   Si el contenido no cabe (teclado abierto), se desplaza y solo se arrastra desde el asa.
   En «Avisos y tema» el orden es título, Tema, Avisos (texto y botones) y la lista de objetivos; todo
   fijo salvo la lista, que se desplaza dentro de su recuadro (desde ella no se arrastra la hoja).

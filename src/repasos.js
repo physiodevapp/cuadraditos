@@ -13,6 +13,8 @@ const ORDER = Object.keys(NAMES);
 const nameOf = (p) => NAMES[p] || [p.charAt(0).toUpperCase() + p.slice(1), p.charAt(0).toUpperCase() + p.slice(1)];
 const byOrder = (a, b) => ((ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
 
+const PROJECT_URL = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
+
 // Ajustes con sus valores por defecto. hora_aviso '' = sin aviso.
 export async function readAjustes(env) {
   const rows = (await env.DB.prepare('SELECT clave, valor FROM ajustes').all()).results;
@@ -25,6 +27,9 @@ export async function readAjustes(env) {
     hora: 'hora_aviso' in a ? a.hora_aviso : REP_DEFAULTS.hora_aviso,
     generada: a.agenda_generada || null,
     avisado: a.aviso_enviado || null,
+    // Enlace al proyecto de Claude de cada uno (url_<proyecto>); solo direcciones de proyectos de claude.ai
+    urls: Object.fromEntries(rows.filter((r) => r.clave.startsWith('url_') && PROJECT_URL.test(r.valor || ''))
+      .map((r) => [r.clave.slice(4), r.valor])),
   };
 }
 export async function setAjuste(env, clave, valor) {
@@ -152,7 +157,7 @@ export async function repState(env, today, aj) {
       const alt = Math.min(aj.altas, aj.max - n, nuevos); nuevos -= alt;
       next.push(n + alt);
     }
-    return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], items: its, late: late[p] || 0, next,
+    return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], url: aj.urls?.[p] || null, items: its, late: late[p] || 0, next,
       activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0 };
   });
   return {

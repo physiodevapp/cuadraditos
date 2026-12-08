@@ -292,6 +292,12 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(orto.activos, 7); assert.equal(orto.retirados, 1); assert.equal(orto.nuevos, 2); assert.equal(fisio.late, 0);
   assert.equal(orto.next.length, 7); assert.ok(orto.next.every((n) => n <= 3));
   assert.equal(rep.days[T], undefined); assert.ok(!rep.free.includes(T)); assert.equal(rep.ajustes.hora, '11:00');
+  // Enlace al proyecto de Claude (url_<proyecto> en ajustes): solo direcciones de proyectos de claude.ai
+  assert.equal(orto.url, null);
+  sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('url_ortopedicas', 'https://claude.ai/project/00000000-0000-0000-0000-000000000001'), ('url_fisiologia', 'javascript:alert(1)')").run();
+  r = (await call('GET', '/api/state')).j.repasos;
+  assert.equal(r.projects[0].url, 'https://claude.ai/project/00000000-0000-0000-0000-000000000001');
+  assert.equal(r.projects[1].url, null, 'lo que no es un proyecto de claude.ai no se envía');
   // Generar otra vez no duplica ni pasa del máximo
   sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
   await call('GET', '/api/state'); assert.equal(ag(T).length, 6);
