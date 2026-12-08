@@ -47,6 +47,19 @@ app en español de España, 24 h).
   objetivo, impide añadir otro): < 70 % en 2 semanas o, si es diario, 5 días seguidos sin hacer.
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
+- **Repasos** (`src/repasos.js`, v20): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
+  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 4). Tablas `puntos`,
+  `repasos`, `agenda` y `ajustes` (sin `owner`: solo las ve el correo de `ajustes.dueno`, que no va en el repo).
+  Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
+  los lee y no se marcan a mano. El cron (o `/api/state`, si falta) genera la `agenda` del día una vez (`agenda_generada`):
+  hasta `max_por_proyecto` por proyecto, primero lo pendiente (más atrasado, ★, caja más baja) y luego las altas (puntos
+  sin repasos, hasta `altas_por_dia`), con `INSERT OR IGNORE`. Nivel del día (`level`): hechos de la agenda / previstos
+  de los dos proyectos (< ½ Lo mínimo, A medias, todo Cumplido, todo + extra De más; nada previsto + extra = De más); los
+  fallos no bajan el color; los días sin nada previsto salen con borde discontinuo y no rompen la racha. Aviso diario a
+  `hora_aviso` (11:00) si queda algo, con atrasados si pasan de 2 días de máximo (`aviso_enviado`). Pestaña «Repasos»
+  (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
+  próximos 7 días; tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
+  Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
 
 ## Despliegue

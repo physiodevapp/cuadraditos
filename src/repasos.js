@@ -1,0 +1,176 @@
+// Repasos (Leitner) de los proyectos de estudio: agenda del día, nivel de cada día y aviso.
+// Plan aprobado: «Plan: calendario de repasos compartido», versión 4.
+// Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare);
+// aquí solo se leen, salvo `agenda` (la genera el Worker) y `ajustes`.
+import { addDays } from './rules.js';
+
+export const REP_DEFAULTS = { max_por_proyecto: 3, altas_por_dia: 3, hora_aviso: '11:00' };
+const NAMES = {
+  ortopedicas: ['Pruebas Ortopédicas', 'Ortopédicas'],
+  fisiologia: ['Fisiología humana', 'Fisiología'],
+};
+const ORDER = Object.keys(NAMES);
+const nameOf = (p) => NAMES[p] || [p.charAt(0).toUpperCase() + p.slice(1), p.charAt(0).toUpperCase() + p.slice(1)];
+const byOrder = (a, b) => ((ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
+
+// Ajustes con sus valores por defecto. hora_aviso '' = sin aviso.
+export async function readAjustes(env) {
+  const rows = (await env.DB.prepare('SELECT clave, valor FROM ajustes').all()).results;
+  const a = Object.fromEntries(rows.map((r) => [r.clave, r.valor]));
+  const int = (k, lo, hi) => { const n = parseInt(a[k], 10); return Number.isInteger(n) && n >= lo && n <= hi ? n : REP_DEFAULTS[k]; };
+  return {
+    dueno: (a.dueno || '').trim().toLowerCase() || null,
+    max: int('max_por_proyecto', 1, 9),
+    altas: int('altas_por_dia', 0, 9),
+    hora: 'hora_aviso' in a ? a.hora_aviso : REP_DEFAULTS.hora_aviso,
+    generada: a.agenda_generada || null,
+    avisado: a.aviso_enviado || null,
+  };
+}
+export async function setAjuste(env, clave, valor) {
+  await env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?1, ?2) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor')
+    .bind(clave, String(valor)).run();
+}
+
+// Agenda del día: por proyecto, hasta `max` puntos en total. Primero lo pendiente (más atrasado,
+// después ★, después caja más baja); después las altas (puntos sin ningún repaso) en los huecos
+// libres, como mucho `altas` al día, por orden de `proximo` (que en ellas solo ordena). Las altas
+// esperando turno no cuentan como atrasados. INSERT OR IGNORE: repetir no duplica.
+export async function genAgenda(env, day, aj) {
+  const projs = (await env.DB.prepare('SELECT DISTINCT proyecto FROM puntos WHERE activo = 1').all()).results.map((r) => r.proyecto);
+  for (const p of projs) {
+    const have = await env.DB.prepare('SELECT COUNT(*) AS n FROM agenda a JOIN puntos p ON p.id = a.punto_id WHERE a.fecha = ?1 AND p.proyecto = ?2')
+      .bind(day, p).first('n');
+    let room = aj.max - have;
+    if (room <= 0) continue;
+    const base = 'SELECT p.id FROM puntos p WHERE p.activo = 1 AND p.proyecto = ?1 AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?2)';
+    const pend = (await env.DB.prepare(`${base} AND p.proximo <= ?2 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.caja, p.id LIMIT ?3`)
+      .bind(p, day, room).all()).results;
+    room -= pend.length;
+    // Altas: en el orden de `proximo` (en ellas solo ordena: entran en cuanto hay hueco)
+    const nuevos = room > 0 && aj.altas > 0 ? (await env.DB.prepare(`${base} AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.creado, p.id LIMIT ?3`)
+      .bind(p, day, Math.min(room, aj.altas)).all()).results : [];
+    for (const r of [...pend, ...nuevos]) {
+      await env.DB.prepare('INSERT OR IGNORE INTO agenda (fecha, punto_id) VALUES (?1, ?2)').bind(day, r.id).run();
+    }
+  }
+  await setAjuste(env, 'agenda_generada', day);
+}
+
+// Nivel del día: cuánto se repasó, no cómo salió (sección 10 del plan).
+// prev = puntos en la agenda; done = de ellos, con resultado ese día; extra = resultados fuera de la agenda.
+export function level(done, prev, extra) {
+  if (!prev) return extra ? 4 : 0;
+  if (!done) return extra ? 1 : 0;
+  if (done >= prev) return extra ? 4 : 3;
+  return done * 2 < prev ? 1 : 2;
+}
+
+// Hoy (pendientes de la agenda) y atrasados por proyecto: lo que usan el aviso y el panel
+async function todayCounts(env, day) {
+  const pend = (await env.DB.prepare(
+    `SELECT p.proyecto, COUNT(*) AS n FROM agenda a JOIN puntos p ON p.id = a.punto_id
+     WHERE a.fecha = ?1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = a.punto_id AND r.fecha = ?1)
+     GROUP BY p.proyecto`).bind(day).all()).results;
+  const late = (await env.DB.prepare(
+    `SELECT p.proyecto, COUNT(*) AS n FROM puntos p
+     WHERE p.activo = 1 AND p.proximo <= ?1 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)
+       AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?1)
+     GROUP BY p.proyecto`).bind(day).all()).results;
+  return { pend: Object.fromEntries(pend.map((r) => [r.proyecto, r.n])), late: Object.fromEntries(late.map((r) => [r.proyecto, r.n])) };
+}
+
+// Texto del aviso: «Hoy: 3 de Ortopédicas, 2 de Fisiología · Ortopédicas: 7 atrasados»
+// (atrasados solo si pasan de 2 días de máximo). null = nada que avisar.
+export function avisoText(c, max) {
+  const ps = [...new Set([...Object.keys(c.pend), ...Object.keys(c.late)])].sort(byOrder);
+  const hoy = ps.filter((p) => c.pend[p]).map((p) => `${c.pend[p]} de ${nameOf(p)[1]}`);
+  const late = ps.filter((p) => c.late[p] > 2 * max).map((p) => `${nameOf(p)[1]}: ${c.late[p]} atrasados`);
+  if (!hoy.length && !late.length) return null;
+  return [hoy.length ? 'Hoy: ' + hoy.join(', ') : 'Hoy no toca nada', ...late].join(' · ');
+}
+
+// Estado para la app (solo el dueño): cuadrícula, hoy por proyecto, previsión y ajustes.
+// Si la agenda de hoy no está generada (el cron no pasó), se genera aquí.
+export async function repState(env, today, aj) {
+  if (aj.generada !== today) await genAgenda(env, today, aj);
+  const from = addDays(today, -371);
+  const q = async (s, ...b) => (await env.DB.prepare(s).bind(...b).all()).results;
+  const prev = await q('SELECT fecha, COUNT(*) AS n FROM agenda WHERE fecha >= ?1 AND fecha <= ?2 GROUP BY fecha', from, today);
+  const done = await q(
+    `SELECT a.fecha, COUNT(*) AS n FROM agenda a
+     WHERE a.fecha >= ?1 AND a.fecha <= ?2 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = a.punto_id AND r.fecha = a.fecha)
+     GROUP BY a.fecha`, from, today);
+  const extra = await q(
+    `SELECT r.fecha, COUNT(*) AS n FROM repasos r
+     WHERE r.fecha >= ?1 AND r.fecha <= ?2 AND NOT EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = r.fecha AND a.punto_id = r.punto_id)
+     GROUP BY r.fecha`, from, today);
+  const first = await env.DB.prepare('SELECT MIN(fecha) AS f FROM agenda').first('f');
+  const D = {};
+  const put = (rows, i) => { for (const r of rows) (D[r.fecha] ??= [0, 0, 0])[i] = r.n; };
+  put(done, 0); put(prev, 1); put(extra, 2);
+  const days = {}, free = [];
+  for (const [k, [d, p, e]] of Object.entries(D)) { const v = level(d, p, e); if (v) days[k] = v; }
+  // Días sin nada previsto ni hecho desde la primera agenda: borde discontinuo (no rompen la racha)
+  if (first) for (let k = first > from ? first : from; k <= today; k = addDays(k, 1)) if (!D[k]?.[1] && !days[k]) free.push(k);
+
+  // Hoy: lo de la agenda (con su resultado, si ya lo tiene) y lo hecho fuera de ella
+  const items = await q(
+    `SELECT p.id, p.proyecto, p.titulo, p.bloque, p.estrella, p.caja,
+       (SELECT r.resultado FROM repasos r WHERE r.punto_id = p.id AND r.fecha = ?1 ORDER BY r.id DESC LIMIT 1) AS resultado,
+       (SELECT r.caja_antes FROM repasos r WHERE r.punto_id = p.id AND r.fecha = ?1 ORDER BY r.id DESC LIMIT 1) AS caja_antes,
+       0 AS extra, NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) AS nuevo
+     FROM agenda a JOIN puntos p ON p.id = a.punto_id WHERE a.fecha = ?1
+     UNION ALL
+     SELECT p.id, p.proyecto, p.titulo, p.bloque, p.estrella, p.caja, r.resultado, r.caja_antes, 1 AS extra, 0 AS nuevo
+     FROM repasos r JOIN puntos p ON p.id = r.punto_id
+     WHERE r.fecha = ?1 AND NOT EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = ?1 AND a.punto_id = r.punto_id)`, today);
+  const counts = await q(
+    `SELECT proyecto, SUM(activo = 1) AS activos, SUM(activo = 0) AS retirados,
+       SUM(activo = 1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS nuevos
+     FROM puntos p GROUP BY proyecto`);
+  const due = await q(
+    `SELECT proyecto, proximo, COUNT(*) AS n FROM puntos p
+     WHERE activo = 1 AND proximo <= ?1 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)
+     GROUP BY proyecto, proximo`, addDays(today, 7));
+  const { late } = await todayCounts(env, today);
+
+  const projects = counts.map((c) => c.proyecto).sort(byOrder).map((p) => {
+    const c = counts.find((x) => x.proyecto === p);
+    const its = items.filter((x) => x.proyecto === p)
+      .map(({ id, titulo, bloque, estrella, caja, resultado, caja_antes, extra }) => ({ id, titulo, bloque, star: !!estrella, caja, caja_antes, resultado, extra: !!extra }))
+      .sort((a, b) => a.extra - b.extra || (a.resultado ? 0 : 1) - (b.resultado ? 0 : 1));
+    // Próximos 7 días: lo que vence cada día más lo que arrastra, hasta el máximo; las altas llenan los huecos
+    let carry = due.filter((x) => x.proyecto === p && x.proximo <= today).reduce((s, x) => s + x.n, 0);
+    // Las altas de hoy aún sin hacer se harán hoy: no cuentan para los próximos días
+    let nuevos = Math.max(0, (c.nuevos || 0) - items.filter((x) => x.proyecto === p && x.nuevo).length);
+    const next = [];
+    for (let i = 1; i <= 7; i++) {
+      const k = addDays(today, i);
+      carry += due.filter((x) => x.proyecto === p && x.proximo === k).reduce((s, x) => s + x.n, 0);
+      const n = Math.min(aj.max, carry); carry -= n;
+      const alt = Math.min(aj.altas, aj.max - n, nuevos); nuevos -= alt;
+      next.push(n + alt);
+    }
+    return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], items: its, late: late[p] || 0, next,
+      activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0 };
+  });
+  return {
+    since: first || today, days, free, detail: D, projects,
+    ajustes: { hora: aj.hora || null, max: aj.max, altas: aj.altas },
+  };
+}
+
+// Cron (cada 5 min): agenda al cambiar de día y aviso a su hora (una vez al día, dentro de la hora
+// siguiente y solo si queda algo). Devuelve el aviso a enviar al dueño, o null.
+export async function repCron(env, now) {
+  const aj = await readAjustes(env);
+  if (!aj.dueno) return null;
+  if (aj.generada !== now.date) await genAgenda(env, now.date, aj);
+  if (!aj.hora || now.hm < aj.hora || aj.avisado === now.date) return null;
+  await setAjuste(env, 'aviso_enviado', now.date);
+  const m = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
+  if (m(now.hm) - m(aj.hora) >= 60) return null;
+  const body = avisoText(await todayCounts(env, now.date), aj.max);
+  return body && { owner: aj.dueno, body };
+}

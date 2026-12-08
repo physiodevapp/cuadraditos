@@ -252,6 +252,100 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   claudeDown = false; delete env.ANTHROPIC_API_KEY;
 }
 
+// ---------- Repasos: agenda, nivel del día, aviso y ajustes ----------
+{
+  const { level, avisoText } = await import(ROOT + 'src/repasos.js');
+  const { addDays } = await import(ROOT + 'src/rules.js');
+  // Nivel: cuánto se repasó, no cómo salió
+  assert.equal(level(0, 3, 0), 0); assert.equal(level(1, 3, 0), 1); assert.equal(level(2, 3, 0), 2);
+  assert.equal(level(3, 3, 0), 3); assert.equal(level(3, 3, 1), 4); assert.equal(level(1, 2, 0), 2);
+  assert.equal(level(0, 0, 1), 4, 'nada previsto y un ★ de reserva: De más'); assert.equal(level(0, 0, 0), 0);
+  assert.equal(avisoText({ pend: { fisiologia: 2, ortopedicas: 3 }, late: { ortopedicas: 7, fisiologia: 6 } }, 3),
+    'Hoy: 3 de Ortopédicas, 2 de Fisiología · Ortopédicas: 7 atrasados', 'atrasados solo si pasan de 2 días de máximo');
+  assert.equal(avisoText({ pend: {}, late: {} }, 3), null);
+
+  // Sin dueño: nadie ve los repasos
+  r = await call('GET', '/api/state'); assert.equal(r.j.repasos, undefined);
+  assert.equal((await call('PATCH', '/api/repasos', { max: 2 })).status, 404);
+  sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('dueno', 'Edu@x.com')").run();
+  const T = today, P = (id, proy, proximo, estrella = 0, caja = 1) => sql.prepare(
+    'INSERT INTO puntos (id, proyecto, bloque, titulo, estrella, caja, proximo, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, proy, 'Bloque', 'Punto ' + id, estrella, caja, proximo, addDays(T, -30));
+  const R = (id, fecha, resultado = 'acierto', fuera = 0) => sql.prepare(
+    'INSERT INTO repasos (punto_id, fecha, resultado, caja_antes, caja_despues, fuera_calendario) VALUES (?, ?, ?, 1, 2, ?)')
+    .run(id, fecha, resultado, fuera);
+  // Ortopédicas: 5 pendientes (ya repasados alguna vez) y 2 nuevos; Fisiología: 1 pendiente y 3 nuevos
+  P('o1', 'ortopedicas', addDays(T, -1), 0, 3); P('o2', 'ortopedicas', addDays(T, -4)); P('o3', 'ortopedicas', addDays(T, -1), 1, 2);
+  P('o4', 'ortopedicas', T); P('o5', 'ortopedicas', addDays(T, -1), 0, 1); P('o6', 'ortopedicas', T); P('o7', 'ortopedicas', T, 1);
+  for (const id of ['o1', 'o2', 'o3', 'o4', 'o5']) R(id, addDays(T, -20));
+  P('f1', 'fisiologia', T); R('f1', addDays(T, -20)); P('f2', 'fisiologia', T); P('f3', 'fisiologia', T, 1); P('f4', 'fisiologia', addDays(T, 5));
+  sql.prepare("INSERT INTO puntos (id, proyecto, bloque, titulo, proximo, creado, activo) VALUES ('o9', 'ortopedicas', 'B', 'Retirado', ?, ?, 0)").run(T, T);
+  r = await call('GET', '/api/state'); const rep = r.j.repasos;
+  assert.ok(rep, 'el dueño ve los repasos (correo sin distinguir mayúsculas)');
+  assert.equal((await call('GET', '/api/state', null, 'otra@x.com')).j.repasos, undefined);
+  const ag = (d) => sql.prepare('SELECT punto_id FROM agenda WHERE fecha = ? ORDER BY punto_id').all(d).map((x) => x.punto_id);
+  // Más atrasado primero; a igual fecha, ★ y luego caja más baja. Las altas solo llenan los huecos.
+  assert.deepEqual(ag(T), ['f1', 'f2', 'f3', 'o2', 'o3', 'o5']);
+  assert.deepEqual(rep.projects.map((p) => p.id), ['ortopedicas', 'fisiologia']);
+  const orto = rep.projects[0], fisio = rep.projects[1];
+  assert.equal(orto.name, 'Pruebas Ortopédicas'); assert.equal(orto.items.length, 3); assert.equal(orto.late, 2);
+  assert.equal(orto.activos, 7); assert.equal(orto.retirados, 1); assert.equal(orto.nuevos, 2); assert.equal(fisio.late, 0);
+  assert.equal(orto.next.length, 7); assert.ok(orto.next.every((n) => n <= 3));
+  assert.equal(rep.days[T], undefined); assert.ok(!rep.free.includes(T)); assert.equal(rep.ajustes.hora, '11:00');
+  // Generar otra vez no duplica ni pasa del máximo
+  sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
+  await call('GET', '/api/state'); assert.equal(ag(T).length, 6);
+  // Nivel de hoy según lo hecho (de los 6 previstos de los dos proyectos)
+  R('o2', T);
+  assert.equal((await call('GET', '/api/state')).j.repasos.days[T], 1, '1 de 6: Lo mínimo');
+  R('o3', T, 'fallo'); R('o5', T, 'pista');
+  assert.equal((await call('GET', '/api/state')).j.repasos.days[T], 2, '3 de 6: A medias (los fallos no bajan el color)');
+  R('f1', T); R('f2', T); R('f3', T);
+  assert.equal((await call('GET', '/api/state')).j.repasos.days[T], 3, 'todo: Cumplido');
+  R('o1', T, 'acierto', 1);
+  r = await call('GET', '/api/state');
+  assert.equal(r.j.repasos.days[T], 4, 'todo y algo más: De más');
+  assert.equal(r.j.repasos.projects[0].items.at(-1).extra, true);
+  // Días anteriores: a medias, sin nada previsto (borde discontinuo) y solo reserva (De más)
+  const d1 = addDays(T, -1), d2 = addDays(T, -2), d3 = addDays(T, -3);
+  sql.prepare('INSERT INTO agenda (fecha, punto_id) VALUES (?, ?), (?, ?), (?, ?)').run(d1, 'o1', d1, 'o4', d3, 'o4');
+  R('o1', d1); R('o4', d3); R('f4', addDays(T, -5), 'acierto', 1);
+  r = (await call('GET', '/api/state')).j.repasos;
+  assert.equal(r.days[d1], 2); assert.ok(r.free.includes(d2)); assert.equal(r.days[d3], 3); assert.equal(r.since, d3);
+  assert.equal(r.days[addDays(T, -5)], 4, 'reserva antes de la primera agenda: cuenta igual');
+
+  // Aviso a su hora: una vez al día, solo al dueño y con lo que queda
+  sql.prepare('UPDATE goals SET reminder = NULL').run();
+  sql.prepare("DELETE FROM repasos WHERE fecha = ? AND punto_id IN ('f2', 'f3')").run(T);
+  sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('hora_aviso', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(now.hm);
+  let n0 = pushes.length; await runCron();
+  assert.equal(pushes.length, n0 + 1, 'aviso de repasos'); await runCron(); assert.equal(pushes.length, n0 + 1, 'solo una vez al día');
+  // Sin nada pendiente: no avisa
+  R('f2', T); R('f3', T); sql.prepare("DELETE FROM ajustes WHERE clave = 'aviso_enviado'").run();
+  n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0, 'nada pendiente: sin aviso');
+  // El cron genera la agenda del día si falta
+  sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run(); sql.prepare('DELETE FROM agenda WHERE fecha = ?').run(T);
+  await runCron(); assert.ok(ag(T).length > 0);
+  assert.equal(sql.prepare("SELECT valor FROM ajustes WHERE clave = 'agenda_generada'").get().valor, T);
+
+  // Ajustes desde la app
+  assert.equal((await call('PATCH', '/api/repasos', { hora: '25:00' })).status, 400);
+  assert.equal((await call('PATCH', '/api/repasos', { max: 0 })).status, 400);
+  assert.equal((await call('PATCH', '/api/repasos', { altas: 1.5 })).status, 400);
+  assert.equal((await call('PATCH', '/api/repasos', { hora: '10:30', max: 4, altas: 2 })).status, 200);
+  assert.deepEqual((await call('GET', '/api/state')).j.repasos.ajustes, { hora: '10:30', max: 4, altas: 2 });
+  assert.equal((await call('PATCH', '/api/repasos', { hora: null })).status, 200);
+  assert.equal((await call('GET', '/api/state')).j.repasos.ajustes.hora, null, 'sin aviso');
+  assert.equal((await call('PATCH', '/api/repasos', { max: 3 }, 'otra@x.com')).status, 404);
+  // Altas: por orden de `proximo` aunque sea futuro (solo ordena) y antes que la ★
+  await call('PATCH', '/api/repasos', { altas: 1 });
+  P('x1', 'prueba', addDays(T, 10), 1); P('x2', 'prueba', addDays(T, 2));
+  sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
+  r = (await call('GET', '/api/state')).j.repasos;
+  assert.ok(ag(T).includes('x2') && !ag(T).includes('x1'));
+  assert.equal(r.projects.find((p) => p.id === 'prueba').late, 0, 'las altas en espera no son atrasados');
+}
+
 // Versión: la misma en la app, el service worker y el Worker
 {
   const app = fs.readFileSync(ROOT + 'public/index.html', 'utf8').match(/const VERSION='(\d+)'/)[1];

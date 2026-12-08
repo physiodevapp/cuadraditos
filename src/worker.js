@@ -4,8 +4,9 @@
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText } from './ai.js';
+import { readAjustes, setAjuste, repState, repCron } from './repasos.js';
 
-const APP_VERSION = '19';
+const APP_VERSION = '20';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -123,7 +124,32 @@ async function api(req, env, url, owner) {
 
   if (path === '/api/state' && m === 'GET') {
     const { goals, plan, earned } = await ownerState(env, owner);
-    return json({ goals, plan, earned, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today: madridNow().date });
+    const today = madridNow().date;
+    // Repasos: solo para el dueño (ajustes.dueno). Si falla (p. ej., tablas aún sin crear), la app sigue sin ellos.
+    let repasos;
+    try { const aj = await readAjustes(env); if (aj.dueno === owner) repasos = await repState(env, today, aj); }
+    catch (e) { console.log('Repasos no disponibles', String(e)); }
+    return json({ goals, plan, earned, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
+  }
+
+  // Ajustes de los repasos: hora del aviso ('' o null = sin aviso), máximo por proyecto y altas al día
+  if (path === '/api/repasos' && m === 'PATCH') {
+    const aj = await readAjustes(env);
+    if (aj.dueno !== owner) return fail('No encontrado', 404);
+    const b = (await readBody(req)) || {};
+    const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if ('hora' in b && b.hora !== null && b.hora !== '' && !HM_RE.test(b.hora)) return fail('Hora no válida');
+    if ('max' in b && !int(b.max, 1, 9)) return fail('Máximo no válido');
+    if ('altas' in b && !int(b.altas, 0, 9)) return fail('Altas no válidas');
+    if ('hora' in b) {
+      await setAjuste(env, 'hora_aviso', b.hora || '');
+      // Si la hora nueva ya ha pasado hoy, el primer aviso será mañana
+      const now = madridNow();
+      if (b.hora && mins(b.hora) <= mins(now.hm)) await setAjuste(env, 'aviso_enviado', now.date);
+    }
+    if ('max' in b) await setAjuste(env, 'max_por_proyecto', b.max);
+    if ('altas' in b) await setAjuste(env, 'altas_por_dia', b.altas);
+    return json({ ok: true });
   }
 
   if (path === '/api/goals' && m === 'POST') {
@@ -302,6 +328,20 @@ async function reminders(env) {
   return { sent };
 }
 
+// ---------- Repasos (cada 5 min): agenda del día y aviso de las 11:00 ----------
+async function repasosCron(env) {
+  const a = await repCron(env, madridNow());
+  if (!a) return;
+  const subs = (await env.DB.prepare('SELECT * FROM subs WHERE owner = ?1').bind(a.owner).all()).results;
+  for (const sub of subs) {
+    try {
+      const status = await sendPush(sub, { title: 'Repasos', body: a.body, tag: 'repasos', open: 'rep' }, env);
+      if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM subs WHERE endpoint = ?1').bind(sub.endpoint).run();
+      else if (status < 200 || status >= 300) console.log('Aviso de repasos rechazado', status);
+    } catch (e) { console.log('No se pudo enviar el aviso de repasos', String(e)); }
+  }
+}
+
 // ---------- Entrada ----------
 export default {
   async fetch(req, env) {
@@ -335,5 +375,6 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(reminders(env).then((r) => r.sent && console.log('Recordatorios enviados', r.sent)));
+    ctx.waitUntil(repasosCron(env).catch((e) => console.log('Repasos: error en el cron', String(e))));
   },
 };
