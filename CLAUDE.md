@@ -138,6 +138,10 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   destella, saltan cuadraditos de los cuatro verdes (nunca multicolor; no salen del recuadro), «N/N esta semana»
   rebota y el aviso dice «¡Semana cumplida! · N de N». Deshacer no celebra. Sin sonido. Solo transform/opacidad:
   nada cambia de tamaño; con «reducir movimiento» no hay animación.
+- **Pantalla de apertura** (`#intro`): al abrir la app, cuadrícula de 9 × 7 cuadraditos (verdes más intensos hacia la
+  derecha) que se atenúan y se acentúan en ola diagonal, con «Cuadraditos» debajo. Se pinta antes que el resto y se
+  funde cuando llega `/api/state` (o falla); dura como mínimo 1,4 s desde la apertura y nunca más de 3 s. No sale al volver
+  a la app desde segundo plano. Con «reducir movimiento» queda quieta.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.
