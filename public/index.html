@@ -386,7 +386,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='27';
+const VERSION='28';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -653,6 +653,14 @@ function renderDay(){
 const RES={acierto:'Acierto',pista:'Pista',fallo:'Fallo'};
 const INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>';
 const EVERY=['','Se repasa cada día','Cada 3 días','Cada semana','Cada 2 semanas','Cada mes','Cada 2 meses'];
+// «Repasar en Claude»: en Android, la PWA abre los enlaces de fuera en una pestaña de Chrome aunque la app de
+// Claude tenga claude.ai verificado. Con un intent:// va directo a la app (com.anthropic.claude); si no está
+// instalada, Android abre la URL normal (browser_fallback_url). En el resto de sistemas, enlace normal.
+function claudeLink(u){
+  if(!/Android/i.test(navigator.userAgent))return `href="${esc(u)}" target="_blank" rel="noopener"`;
+  const x=new URL(u);
+  return `href="${esc(`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.anthropic.claude;S.browser_fallback_url=${encodeURIComponent(u)};end`)}"`;
+}
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
 function repStreaks(g){
@@ -991,7 +999,7 @@ const DS=['dom','lun','mar','mié','jue','vie','sáb'];
 function repHTML(){
   const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);
   if(!p)return '<h2 id="shTitle">Sin datos</h2><p class="sub">Vuelve a abrir la app para ponerla al día.</p>';
-  const go=p.url?`<a class="ok wide" href="${esc(p.url)}" target="_blank" rel="noopener">Repasar en Claude${EXT}</a>`:'';
+  const go=p.url?`<a class="ok wide" ${claudeLink(p.url)}>Repasar en Claude${EXT}</a>`:'';
   if(SH.leg)return repLegHTML();
   const pt=SH.pt!=null&&p.items.find(x=>x.id===SH.pt);
   if(pt)return repPtHTML(p,pt,go);
