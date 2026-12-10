@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#8d96a0);--line:light-dark(#d1d9e0,#30363d);--soft:light-dark(#f6f8fa,#151b23);--sheet:light-dark(#ffffff,#161b22);--scrim:light-dark(#1f232873,#010409b8);--l0:light-dark(#ebedf0,#1d232b);--l1:light-dark(#9be9a8,#0e4429);--l2:light-dark(#40c463,#006d32);--l3:light-dark(#30a14e,#26a641);--l4:light-dark(#216e39,#39d353);--acc:light-dark(#1f883d,#3fb950);--warn:light-dark(#cf222e,#f85149);--c:15px;--g:3px}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Mona Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:1180px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+.wrap{max-width:1180px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px}
 button:disabled{opacity:.4;cursor:default}
@@ -101,7 +101,7 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .stat.hot b{color:var(--acc)}
 @media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
 
-footer{margin-top:16px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
+footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
 /* Versión nueva: discreto, junto a la versión; el área táctil llega a 44 px con relleno y márgenes negativos */
 #upd{display:inline-flex;align-items:center;gap:5px;min-height:0;font:inherit;font-weight:600;color:var(--acc);background:transparent;border:0;border-radius:8px;padding:14px 10px 14px 4px;margin:-14px -10px -14px 0}
 #upd::before{content:"·";color:var(--mute);font-weight:400;margin-right:1px}
@@ -308,11 +308,12 @@ a.wide svg{width:18px;height:18px}
    Continúa la pantalla de carga de Chrome (icono sobre #0d1117, el background_color del manifiesto), que al
    terminar se funde sobre la página: si debajo está el mismo icono en el mismo sitio, el relevo no se nota.
    Mismo fondo en los dos temas y la cuadrícula 3×3 del icono (colores y proporciones de tools/icons.mjs).
-   Medido en el móvil de Edu (vídeo del 10-12): la cuadrícula mide 154 px CSS de lado (--a) y está centrada en la
-   pantalla entera, barra de estado incluida; la página empieza debajo de ella, así que se sube la mitad de lo que
-   falta (--dy, lo calcula el script de la apertura). Luego los cuadraditos se atenúan y se acentúan en ola
+   Medido en dos vídeos del móvil de Edu (10-12): la cuadrícula mide 154 px CSS de lado (--a) y está centrada en la
+   pantalla entera; la ventana de la app empieza bajo la barra de estado y acaba sobre la de gestos, así que su
+   centro queda 11 px CSS más abajo: en la app instalada se sube eso (--dy). Mientras está, la página no se desplaza. Luego los cuadraditos se atenúan y se acentúan en ola
    diagonal y la capa se funde al llegar los datos. */
 .intro{--a:154px;--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
+:root:has(#intro:not(.out)){overflow:hidden}
 .intro.out{opacity:0;visibility:hidden;pointer-events:none}
 .ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp);transform:translateY(var(--dy,0px))}
 .ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
@@ -329,9 +330,8 @@ a.wide svg{width:18px;height:18px}
 {const K=['','#0e4429','#006d32','#26a641','#39d353'],P=[[1,3,4],[2,0,3],[4,2,1]];let h='';
 for(let r=0;r<3;r++)for(let c=0;c<3;c++){const l=P[r][c];h+=l?`<i style="--k:${K[l]};--d:${(.15+(r+c)*.14).toFixed(2)}s"></i>`:'<i></i>'}
 const ig=document.getElementById('ig');ig.innerHTML=h;
-// Centrar en la pantalla entera y no en la ventana: lo que falta arriba (barra de estado) sube el icono la mitad.
-// Solo si es poco (con pantalla externa o en ventana no tiene sentido y se queda centrado en la ventana).
-const f=screen.height-innerHeight;if(f>0&&f<120&&screen.width===innerWidth)ig.style.setProperty('--dy',-f/2+'px')}
+// Solo en la app instalada (la que tiene pantalla de carga de Android): subir hasta el centro de la pantalla entera
+if(matchMedia('(display-mode: standalone)').matches)ig.style.setProperty('--dy','-11px')}
 </script>
 <div class="wrap" id="main">
 <header>
@@ -383,7 +383,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='24';
+const VERSION='25';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
