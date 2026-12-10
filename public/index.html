@@ -44,6 +44,10 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .plus{flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;border-style:dashed;color:var(--mute)}
 .plus svg{width:20px;height:20px}
 .tabs::-webkit-scrollbar{display:none}
+/* Difuminado en los extremos de la fila de pestañas, solo en el lado donde queda más (tabFade) */
+.tabs{--fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
+.tabs.fl{--fl:28px}
+.tabs.fr{--fr:28px}
 .tab{flex:none;border-radius:999px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);padding-right:10px}
 .tab svg{width:18px;height:18px;opacity:.75}
@@ -352,7 +356,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='22';
+const VERSION='23';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -496,6 +500,12 @@ function renderTabs(){
   $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab${x.habit_since?' habit':''}" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}${x.habit_since?' aria-description="Hábito"':''}>${x.habit_since?HABIT:''}${esc(x.name)}${on?DOTS:''}</button>`}).join('')
     +(rg?`<button class="tab rep" role="tab" type="button" data-g="${REP}" aria-selected="${ron}"${ron?' aria-haspopup="dialog"':''}>${BOOK}Repasos${ron?DOTS:''}</button>`:'');
   $('addGoal').hidden=!loaded;
+  tabFade();
+}
+// Difumina el borde izquierdo o derecho de las pestañas si por ese lado hay más que desplazar
+function tabFade(){
+  const t=$('tabs'),x=Math.abs(t.scrollLeft),m=t.scrollWidth-t.clientWidth;
+  t.classList.toggle('fl',x>1);t.classList.toggle('fr',x<m-1);
 }
 
 // Cuadrícula: cabe un número exacto de semanas en el ancho (ningún cuadrado cortado),
@@ -1109,6 +1119,9 @@ let drag=null,noClick=false;
   $('scrim').addEventListener('click',closeSheet);
 }
 addEventListener('resize',()=>{if(SH.kind)fitSheet()});
+$('tabs').addEventListener('scroll',tabFade,{passive:true});
+new ResizeObserver(tabFade).observe($('tabs'));
+document.fonts&&document.fonts.ready.then(tabFade);
 for(const ev of ['animationend','animationcancel'])$('shb').addEventListener(ev,e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('nf','nb')});
 
 // ---------- Avisos (Web Push) ----------
