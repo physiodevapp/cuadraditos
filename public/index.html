@@ -305,25 +305,28 @@ a.wide svg{width:18px;height:18px}
 .ctl button{width:44px;padding:0;font-size:22px;font-weight:600}
 
 /* ---------- Pantalla de apertura ----------
-   Cuadrícula de 9 semanas × 7 días cuyos cuadraditos se atenúan y se acentúan en ola diagonal.
-   Tapa todo (fija, no empuja nada) hasta que llegan los datos: como mínimo una ola, como máximo 3 s. */
-.intro{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:22px;transition:opacity .35s ease,visibility 0s linear .35s}
+   Continúa la pantalla de carga de Android (icono sobre #0d1117, el background_color del manifiesto): mismo fondo
+   en los dos temas y el mismo icono (cuadrícula 3×3, colores y proporciones de tools/icons.mjs), en el mismo sitio
+   y tamaño (--ic: lado del icono entero; la cuadrícula ocupa el 70 %). Así el relevo no se nota: el primer
+   fotograma es idéntico y luego los cuadraditos se atenúan y se acentúan en ola diagonal. Se funde al llegar los datos.
+   Si en el móvil se ve un salto de tamaño, se ajusta solo --ic. */
+.intro{--ic:128px;--a:calc(var(--ic) * .7);--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
 .intro.out{opacity:0;visibility:hidden;pointer-events:none}
-.ig{display:grid;grid-template-columns:repeat(9,22px);grid-template-rows:repeat(7,22px);gap:5px;transition:transform .35s ease}
-.intro.out .ig{transform:scale(.96)}
-.ig i{border-radius:5px;background:var(--l0);position:relative}
-.ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);opacity:.12;animation:breathe 1.8s ease-in-out var(--d) infinite}
-@keyframes breathe{0%,100%{opacity:.12}50%{opacity:1}}
-.intro b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--mute)}
-@media (prefers-reduced-motion:reduce){.ig i::after{opacity:.8}}
+.ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp)}
+.ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
+.ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);animation:breathe 1.6s ease-in-out var(--d) infinite}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.15}}
 </style>
 </head>
 <body>
-<div class="intro" id="intro" aria-hidden="true"><div class="ig" id="ig"></div><b>Cuadraditos</b></div>
+<div class="intro" id="intro" aria-hidden="true"><div class="ig" id="ig"></div></div>
 <script>
-// Pantalla de apertura: se pinta antes que el resto. Cada cuadradito tiene su verde (del 1 al 4,
-// más intensos hacia la derecha, como una racha) y entra en la ola con un retraso según su diagonal.
-{let h='';for(let r=0;r<7;r++)for(let c=0;c<9;c++){const l=Math.min(4,1+Math.floor(Math.random()*2+c/3)),d=-((8-c+r)*.11+Math.random()*.25);h+=`<i style="--k:var(--l${l});--d:${d.toFixed(2)}s"></i>`}document.getElementById('ig').innerHTML=h}
+// Pantalla de apertura: se pinta antes que el resto. Los 9 cuadraditos del icono (verdes del tema oscuro, nivel
+// de cada uno como en tools/icons.mjs; el del centro, vacío, no se anima). Empiezan encendidos (igual que el icono)
+// y la ola entra por la esquina de arriba a la izquierda con retraso positivo: el primer fotograma no cambia nada.
+{const K=['','#0e4429','#006d32','#26a641','#39d353'],P=[[1,3,4],[2,0,3],[4,2,1]];let h='';
+for(let r=0;r<3;r++)for(let c=0;c<3;c++){const l=P[r][c];h+=l?`<i style="--k:${K[l]};--d:${(.15+(r+c)*.14).toFixed(2)}s"></i>`:'<i></i>'}
+document.getElementById('ig').innerHTML=h}
 </script>
 <div class="wrap" id="main">
 <header>
