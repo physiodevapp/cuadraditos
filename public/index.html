@@ -305,14 +305,16 @@ a.wide svg{width:18px;height:18px}
 .ctl button{width:44px;padding:0;font-size:22px;font-weight:600}
 
 /* ---------- Pantalla de apertura ----------
-   Continúa la pantalla de carga de Android (icono sobre #0d1117, el background_color del manifiesto): mismo fondo
-   en los dos temas y el mismo icono (cuadrícula 3×3, colores y proporciones de tools/icons.mjs), en el mismo sitio
-   y tamaño (--ic: lado del icono entero; la cuadrícula ocupa el 70 %). Así el relevo no se nota: el primer
-   fotograma es idéntico y luego los cuadraditos se atenúan y se acentúan en ola diagonal. Se funde al llegar los datos.
-   Si en el móvil se ve un salto de tamaño, se ajusta solo --ic. */
-.intro{--ic:128px;--a:calc(var(--ic) * .7);--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
+   Continúa la pantalla de carga de Chrome (icono sobre #0d1117, el background_color del manifiesto), que al
+   terminar se funde sobre la página: si debajo está el mismo icono en el mismo sitio, el relevo no se nota.
+   Mismo fondo en los dos temas y la cuadrícula 3×3 del icono (colores y proporciones de tools/icons.mjs).
+   Medido en el móvil de Edu (vídeo del 10-12): la cuadrícula mide 154 px CSS de lado (--a) y está centrada en la
+   pantalla entera, barra de estado incluida; la página empieza debajo de ella, así que se sube la mitad de lo que
+   falta (--dy, lo calcula el script de la apertura). Luego los cuadraditos se atenúan y se acentúan en ola
+   diagonal y la capa se funde al llegar los datos. */
+.intro{--a:154px;--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
 .intro.out{opacity:0;visibility:hidden;pointer-events:none}
-.ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp)}
+.ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp);transform:translateY(var(--dy,0px))}
 .ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
 .ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);animation:breathe 1.6s ease-in-out var(--d) infinite}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.15}}
@@ -326,7 +328,10 @@ a.wide svg{width:18px;height:18px}
 // y la ola entra por la esquina de arriba a la izquierda con retraso positivo: el primer fotograma no cambia nada.
 {const K=['','#0e4429','#006d32','#26a641','#39d353'],P=[[1,3,4],[2,0,3],[4,2,1]];let h='';
 for(let r=0;r<3;r++)for(let c=0;c<3;c++){const l=P[r][c];h+=l?`<i style="--k:${K[l]};--d:${(.15+(r+c)*.14).toFixed(2)}s"></i>`:'<i></i>'}
-document.getElementById('ig').innerHTML=h}
+const ig=document.getElementById('ig');ig.innerHTML=h;
+// Centrar en la pantalla entera y no en la ventana: lo que falta arriba (barra de estado) sube el icono la mitad.
+// Solo si es poco (con pantalla externa o en ventana no tiene sentido y se queda centrado en la ventana).
+const f=screen.height-innerHeight;if(f>0&&f<120&&screen.width===innerWidth)ig.style.setProperty('--dy',-f/2+'px')}
 </script>
 <div class="wrap" id="main">
 <header>

@@ -140,7 +140,8 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   nada cambia de tamaño; con «reducir movimiento» no hay animación.
 - **Pantalla de apertura** (`#intro`): continúa la pantalla de carga de Android sin que se note: fondo `#0d1117` (el
   `background_color` del manifiesto) en los dos temas y el icono de la app (cuadrícula 3×3 de `tools/icons.mjs`) en el
-  mismo sitio y tamaño (`--ic`, lado del icono; ajustar solo eso si se ve un salto). El primer fotograma es igual al icono;
+  mismo sitio y tamaño, medidos en un vídeo del móvil de Edu: cuadrícula de 154 px CSS (`--a`), centrada en la pantalla
+  entera (`--dy` sube la mitad de la barra de estado). Chrome funde su pantalla de carga encima. El primer fotograma es igual al icono;
   luego sus cuadraditos se atenúan y se acentúan en ola diagonal (el del centro no) y se funde al llegar `/api/state`
   (o fallar): mínimo 1,4 s desde la apertura, máximo 3 s. No sale al volver desde segundo plano. Si cambia el icono,
   cambiar también los colores y el patrón de la apertura.
