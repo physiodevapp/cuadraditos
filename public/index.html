@@ -310,10 +310,9 @@ a.wide svg{width:18px;height:18px}
    Mismo fondo en los dos temas y la cuadrícula 3×3 del icono (colores y proporciones de tools/icons.mjs).
    Medido en dos vídeos del móvil de Edu (10-12): la cuadrícula mide 154 px CSS de lado (--a) y está centrada en la
    pantalla entera; la ventana de la app empieza bajo la barra de estado y acaba sobre la de gestos, así que su
-   centro queda 11 px CSS más abajo: en la app instalada se sube eso (--dy). Mientras está, la página no se desplaza. Luego los cuadraditos se atenúan y se acentúan en ola
+   centro queda 11 px CSS más abajo: en la app instalada se sube eso (--dy). Luego los cuadraditos se atenúan y se acentúan en ola
    diagonal y la capa se funde al llegar los datos. */
 .intro{--a:154px;--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
-:root:has(#intro:not(.out)){overflow:hidden}
 .intro.out{opacity:0;visibility:hidden;pointer-events:none}
 .ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp);transform:translateY(var(--dy,0px))}
 .ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
@@ -383,7 +382,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='25';
+const VERSION='26';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
