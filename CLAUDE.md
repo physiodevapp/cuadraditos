@@ -61,7 +61,7 @@ app en español de España, 24 h).
   (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
   próximos 7 días; tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
   bajo los puntos, la leyenda «Fallo ■■■ Acierto ⓘ» (sin rojo: el fallo es el verde más tenue) cambia la
-  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («45 activos · … · 1 atrasado ›») cambia la hoja a
+  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («1 atrasado · 44 por dar de alta · 4 programados ›», mismos nombres y orden que los grupos) cambia la hoja a
   «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda
   (Atrasados, Siguientes altas numeradas, Programados por fecha, Retirados; «Hoy» si están en la agenda de hoy), para
   adelantarlos como extra pidiéndolo en Claude; tocar uno abre su detalle y volver regresa a la lista en el mismo sitio; la lista y el detalle llevan «Repasar en Claude ↗», que abre el proyecto (en Android con un `intent://` a la app de Claude, `claudeLink()`, porque la PWA abriría una pestaña de Chrome; `url_<proyecto>` en `ajustes`, solo

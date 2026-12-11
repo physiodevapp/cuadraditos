@@ -395,7 +395,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='32';
+const VERSION='33';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -1027,7 +1027,13 @@ function repHTML(){
   return `<h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>
 ${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
-<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>${p.activos} ${p.activos===1?'activo':'activos'} · ${p.retirados} ${p.retirados===1?'retirado':'retirados'} · ${p.nuevos} por dar de alta${p.late?` · ${late(p.late)}`:''}</span>${CHEV}</button>${go}`;
+<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>${cntTxt(p)}</span>${CHEV}</button>${go}`;
+}
+// Recuentos con los mismos nombres y orden que los grupos de «Lo que viene» (solo los que tienen algo)
+function cntTxt(p){
+  const prog=Math.max(0,p.activos-p.nuevos-p.late);
+  const t=[p.late?late(p.late):'',p.nuevos?`${p.nuevos} por dar de alta`:'',prog?`${prog} ${prog===1?'programado':'programados'}`:'',p.retirados?`${p.retirados} ${p.retirados===1?'retirado':'retirados'}`:''].filter(Boolean);
+  return t.length?t.join(' · '):'Sin puntos todavía';
 }
 // «¿Qué significa cada cosa?» (tocar «Fallo ■■■ Acierto ⓘ»). Volver regresa al proyecto.
 function repLegHTML(){
