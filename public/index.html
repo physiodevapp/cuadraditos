@@ -1044,7 +1044,7 @@ ${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div><div class="
 // Recuentos con los mismos nombres y orden que los grupos de «Lo que viene» (solo los que tienen algo)
 function cntTxt(p){
   const prog=Math.max(0,p.activos-p.nuevos-p.late);
-  const t=[p.late?late(p.late):'',p.nuevos?`${p.nuevos} por dar de alta`:'',prog?`${prog} ${prog===1?'programado':'programados'}`:'',p.retirados?`${p.retirados} ${p.retirados===1?'retirado':'retirados'}`:''].filter(Boolean);
+  const t=[p.late?late(p.late):'',p.nuevos?`${p.nuevos} ${p.nuevos===1?'alta':'altas'}`:'',prog?`${prog} ${prog===1?'programado':'programados'}`:'',p.retirados?`${p.retirados} ${p.retirados===1?'retirado':'retirados'}`:''].filter(Boolean);
   return t.length?t.join(' · '):'Sin puntos todavía';
 }
 // «¿Qué significa cada cosa?» (tocar «Fallo ■■■ Acierto ⓘ»). Volver regresa al proyecto.
@@ -1085,7 +1085,7 @@ function whenTxt(x){
   if(x.g==='late')return n>=0?'Toca hoy':n===-1?'Ayer':`Hace ${-n} días`;
   return n<=0?'Hoy':n===1?'Mañana':n<14?`En ${n} días`:(d=>`${d.getDate()} ${MES[d.getMonth()]}`)(parse(x.proximo));
 }
-const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes altas','por dar de alta','por dar de alta'],['prox','Programados','programado','programados'],['ret','Retirados','retirado','retirados']];
+const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes altas','alta','altas'],['prox','Programados','programado','programados'],['ret','Retirados','retirado','retirados']];
 // Grupo elegido: el que se tocó o, si no, el primero que tenga algo
 const curGrp=L=>{const ok=GRP.filter(([g])=>L[g].length).map(([g])=>g);return ok.includes(SH.lg)?SH.lg:ok[0]||'late'};
 function listHTML(p,go){

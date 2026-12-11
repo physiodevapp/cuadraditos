@@ -61,7 +61,7 @@ app en español de España, 24 h).
   (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
   próximos 7 días; tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
   bajo los puntos, la leyenda «Fallo ■■■ Acierto ⓘ» (sin rojo: el fallo es el verde más tenue) cambia la
-  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («1 atrasado · 44 por dar de alta · 4 programados ›», mismos nombres y orden que los grupos) cambia la hoja a
+  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («1 atrasado · 44 altas · 4 programados ›», mismos nombres y orden que las pestañas; corta para que quepa en una línea) cambia la hoja a
   «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda,
   un grupo cada vez con pestañas fijas arriba (Atrasados, Siguientes altas numeradas, Programados por fecha, Retirados;
   solo los que tienen algo; «Hoy» si están en la agenda de hoy), la lista en su recuadro y el botón fijo abajo, para
