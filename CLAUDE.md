@@ -48,7 +48,8 @@ app en español de España, 24 h).
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
-  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 4). Tablas `puntos`,
+  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 9; la 9 hace que
+  adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app). Tablas `puntos`,
   `repasos`, `agenda` y `ajustes` (sin `owner`: solo las ve el correo de `ajustes.dueno`, que no va en el repo).
   Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
   los lee y no se marcan a mano. El cron (o `/api/state`, si falta) genera la `agenda` del día una vez (`agenda_generada`):
