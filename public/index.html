@@ -257,6 +257,11 @@ p.lab{margin-top:16px}
 button.pt{width:100%;border:0;border-radius:0;background:transparent;text-align:left;color:inherit}
 a.wide{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;text-decoration:none}
 a.wide svg{width:18px;height:18px}
+/* «Lo que viene»: «Pedir 3 extra» (abre Chrome) y «Repasar en Claude» (abre la app), mitad y mitad */
+.two a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:inherit;font-weight:600;font-size:16px;text-decoration:none;white-space:nowrap}
+.two a.ok{background:var(--acc);border-color:var(--acc);color:#fff}
+.two a svg{flex:none;width:18px;height:18px}
+.pbot .two{margin-top:0}
 .pdt{font-size:21px;line-height:1.3;font-weight:700;margin:0 0 4px;overflow-wrap:anywhere}
 .pd{border:1px solid var(--line);border-radius:12px;margin-top:14px}
 .pd>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 14px}
@@ -411,7 +416,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='35';
+const VERSION='36';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -685,6 +690,14 @@ function claudeLink(u){
   if(!/Android/i.test(navigator.userAgent))return `href="${esc(u)}" target="_blank" rel="noopener"`;
   const x=new URL(u);
   return `href="${esc(`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.anthropic.claude;S.browser_fallback_url=${encodeURIComponent(u)};end`)}"`;
+}
+// «Pedir 3 extra»: chat nuevo en el proyecto con «dame 3 extra» ya escrito (new?project=…&q=…). La app de Claude de
+// Android pierde el proyecto con esta dirección, así que en Android se abre en Chrome (Chrome sí lo conserva).
+function extraLink(u){
+  const id=(u.match(/\/project\/([0-9a-f-]{36})$/)||[])[1];if(!id)return '';
+  const w=`https://claude.ai/new?project=${id}&q=${encodeURIComponent('dame 3 extra')}`;
+  if(!/Android/i.test(navigator.userAgent))return `href="${esc(w)}" target="_blank" rel="noopener"`;
+  return `href="${esc(`intent://claude.ai/new?project=${id}&q=${encodeURIComponent('dame 3 extra')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(w)};end`)}"`;
 }
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
@@ -1096,7 +1109,7 @@ const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes alta
 const curGrp=L=>{const ok=GRP.filter(([g])=>L[g].length).map(([g])=>g);return ok.includes(SH.lg)?SH.lg:ok[0]||'late'};
 function listHTML(p,go){
   const L=LISTS[p.id];
-  const head=`<h2 id="shTitle">${esc(p.name)} · todo</h2><p class="sub">En el orden en que irán saliendo. Para adelantar alguno, pide extra en Claude.</p>`;
+  const head=`<h2 id="shTitle">${esc(p.name)} · todo</h2><p class="sub">En el orden en que irán saliendo. Para adelantar los primeros, pide extra en Claude.</p>`;
   if(!L)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Cargando…</p></div><div class="pbot">${go}</div>`;
   const gs=GRP.filter(([g])=>L[g].length),cur=curGrp(L);
   if(!gs.length)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Aún no hay puntos en este proyecto.</p></div><div class="pbot">${go}</div>`;
@@ -1107,7 +1120,10 @@ function listHTML(p,go){
     return `<button class="pt ni" type="button" data-pt="${esc(x.id)}"><span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${sm}</small></span><em${g==='late'?' class="lt"':x.hoy?' class="ok2"':''}>${em}</em></button>`;
   };
   const tabs=gs.map(([g,,one,many])=>{const n=L[g].length;return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"><b>${n}</b><small>${n===1?one:many}</small></button>`}).join('');
-  return `<div class="pfix">${head}<div class="seg grp" role="tablist" style="--n:${gs.length}">${tabs}</div></div><div class="plist grpl" role="tabpanel">${L[cur].map(x=>row(x,cur)).join('')}</div><div class="pbot">${go}</div>`;
+  // Algo que adelantar (atrasados o altas que no son de hoy) y enlace al proyecto: «Pedir 3 extra» junto a «Repasar»
+  const xl=p.url&&(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
+  const bot=xl?`<div class="two"><a ${xl}>Pedir 3 extra${EXT}</a><a class="ok" ${claudeLink(p.url)}>Repasar${EXT}</a></div>`:go;
+  return `<div class="pfix">${head}<div class="seg grp" role="tablist" style="--n:${gs.length}">${tabs}</div></div><div class="plist grpl" role="tabpanel">${L[cur].map(x=>row(x,cur)).join('')}</div><div class="pbot">${bot}</div>`;
 }
 // Detalle de un punto desde «Lo que viene»: caja, ★ y cuándo le toca. Volver regresa a la lista.
 function listPtHTML(p,x,go){
