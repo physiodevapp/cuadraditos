@@ -388,7 +388,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='30';
+const VERSION='31';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -593,7 +593,7 @@ function renderGraph(){
   let fresh=false;
   if(!$('graph')){
     fresh=true;
-    $('board').innerHTML=`<div class="gw"><div class="wd" aria-hidden="true"><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span><span></span></div><div class="scroller" id="scroller"><div class="graph" id="graph"></div></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><button type="button" class="lgb" id="levels" aria-haspopup="dialog" aria-label="Qué significa cada color">Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg></button></div>`;
+    $('board').innerHTML=`<div class="gw"><div class="wd" aria-hidden="true"><span>L</span><span></span><span>X</span><span></span><span>V</span><span></span><span>D</span></div><div class="scroller" id="scroller"><div class="graph" id="graph"></div></div></div><div class="legend"><span id="yearInfo">&nbsp;</span><button type="button" class="lgb" id="levels" aria-haspopup="dialog" aria-label="Qué significa cada color">Menos<span class="sw"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>Más<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg></button></div>`;
     $('scroller').addEventListener('scroll',onGraphScroll,{passive:true});
   }
   const tk=today(),d=gridStart();
