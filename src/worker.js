@@ -4,9 +4,9 @@
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText } from './ai.js';
-import { readAjustes, setAjuste, repState, repCron } from './repasos.js';
+import { readAjustes, setAjuste, repState, repCron, repLista } from './repasos.js';
 
-const APP_VERSION = '29';
+const APP_VERSION = '30';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -130,6 +130,15 @@ async function api(req, env, url, owner) {
     try { const aj = await readAjustes(env); if (aj.dueno === owner) repasos = await repState(env, today, aj); }
     catch (e) { console.log('Repasos no disponibles', String(e)); }
     return json({ goals, plan, earned, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
+  }
+
+  // «Lo que viene» de un proyecto de repasos: todos sus puntos por grupos (solo el dueño; se pide al abrir esa hoja)
+  if (path === '/api/repasos/lista' && m === 'GET') {
+    const aj = await readAjustes(env);
+    if (aj.dueno !== owner) return fail('No encontrado', 404);
+    const p = url.searchParams.get('p') || '';
+    if (!/^[a-z0-9_-]{1,40}$/.test(p)) return fail('Proyecto no válido');
+    return json(await repLista(env, madridNow().date, p, aj));
   }
 
   // Ajustes de los repasos: hora del aviso ('' o null = sin aviso), máximo por proyecto y altas al día

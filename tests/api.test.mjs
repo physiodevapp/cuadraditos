@@ -292,6 +292,18 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(orto.activos, 7); assert.equal(orto.retirados, 1); assert.equal(orto.nuevos, 2); assert.equal(fisio.late, 0);
   assert.equal(orto.next.length, 7); assert.ok(orto.next.every((n) => n <= 3));
   assert.equal(rep.days[T], undefined); assert.ok(!rep.free.includes(T)); assert.equal(rep.ajustes.hora, '11:00');
+  // «Lo que viene»: todos los puntos por grupos, en el orden de la agenda (solo el dueño)
+  const L = (await call('GET', '/api/repasos/lista?p=ortopedicas')).j;
+  const ids = (g) => L[g].map((x) => x.id);
+  assert.deepEqual(ids('late'), ['o1', 'o4'], 'atrasados: los que no entraron hoy, más atrasado primero');
+  assert.deepEqual(ids('altas'), ['o7', 'o6'], 'altas: a igual fecha, ★ primero');
+  assert.deepEqual(ids('prox'), ['o2', 'o3', 'o5']); assert.ok(L.prox.every((x) => x.hoy));
+  assert.deepEqual(ids('ret'), ['o9']); assert.equal(L.name, 'Pruebas Ortopédicas');
+  assert.equal(L.late.length, orto.late, 'cuadra con la línea del proyecto');
+  assert.equal(L.late.length + L.altas.length + L.prox.length, orto.activos);
+  assert.equal(L.altas.length, orto.nuevos); assert.equal(L.altas[0].star, true);
+  assert.equal((await call('GET', '/api/repasos/lista?p=ortopedicas', null, 'otra@x.com')).status, 404);
+  assert.equal((await call('GET', '/api/repasos/lista?p=%27x')).status, 400);
   // Enlace al proyecto de Claude (url_<proyecto> en ajustes): solo direcciones de proyectos de claude.ai
   assert.equal(orto.url, null);
   sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('url_ortopedicas', 'https://claude.ai/project/00000000-0000-0000-0000-000000000001'), ('url_fisiologia', 'javascript:alert(1)')").run();
