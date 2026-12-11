@@ -143,7 +143,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   mismo sitio y tamaño, medidos en un vídeo del móvil de Edu: cuadrícula de 154 px CSS (`--a`), centrada en la pantalla
   entera: en la app instalada `--dy` = 24 − (alto de pantalla − alto de ventana) / 2, que supone la barra de gestos
   estándar de 24 px (con tres botones quedaría unos 12 px alto); si el dato no es razonable, −11 (lo medido). Chrome funde su pantalla de carga encima. El primer fotograma es igual al icono;
-  luego sus cuadraditos se atenúan y se acentúan en ola diagonal (el del centro no) y se funde al llegar `/api/state`
+  luego sus cuadraditos se atenúan y se acentúan en ola diagonal (el del centro no; 1 s cada uno, 0,08 s entre diagonales, para que la primera ola acabe antes del fundido y no parezca que se apagan todos a la vez) y se funde al llegar `/api/state`
   (o fallar): mínimo 1,4 s desde la apertura, máximo 3 s. No sale al volver desde segundo plano. Si cambia el icono,
   cambiar también los colores y el patrón de la apertura.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con

@@ -313,12 +313,14 @@ a.wide svg{width:18px;height:18px}
    (abajo, B), así que su centro queda (A − B) / 2 más abajo y en la app instalada se sube eso (--dy). El móvil da
    A + B (alto de pantalla − alto de ventana) y B es la barra de gestos estándar, 24 px CSS en Android (medida: 24):
    --dy = 24 − (A + B) / 2. En el móvil de Edu, A + B ≈ 70 → −11. Luego los cuadraditos se atenúan y se acentúan en ola
-   diagonal y la capa se funde al llegar los datos. */
+   diagonal (1 s cada uno, 0,08 s entre diagonales: la primera ola acaba hacia 1,42 s, con todo encendido otra vez) y la
+   capa se funde al llegar los datos (desde 1,4 s); si la ola fuera más lenta, el fundido la taparía a medias y parecería
+   que todos se apagan a la vez. */
 .intro{--a:154px;--gp:calc(var(--a) * .08);--cc:calc((var(--a) - 2 * var(--gp)) / 3);position:fixed;inset:0;z-index:50;background:#0d1117;display:grid;place-items:center;transition:opacity .35s ease,visibility 0s linear .35s}
 .intro.out{opacity:0;visibility:hidden;pointer-events:none}
 .ig{display:grid;grid-template-columns:repeat(3,var(--cc));grid-template-rows:repeat(3,var(--cc));gap:var(--gp);transform:translateY(var(--dy,0px))}
 .ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
-.ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);animation:breathe 1.6s ease-in-out var(--d) infinite}
+.ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);animation:breathe 1s ease-in-out var(--d) infinite}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.15}}
 </style>
 </head>
@@ -329,7 +331,7 @@ a.wide svg{width:18px;height:18px}
 // de cada uno como en tools/icons.mjs; el del centro, vacío, no se anima). Empiezan encendidos (igual que el icono)
 // y la ola entra por la esquina de arriba a la izquierda con retraso positivo: el primer fotograma no cambia nada.
 {const K=['','#0e4429','#006d32','#26a641','#39d353'],P=[[1,3,4],[2,0,3],[4,2,1]];let h='';
-for(let r=0;r<3;r++)for(let c=0;c<3;c++){const l=P[r][c];h+=l?`<i style="--k:${K[l]};--d:${(.15+(r+c)*.14).toFixed(2)}s"></i>`:'<i></i>'}
+for(let r=0;r<3;r++)for(let c=0;c<3;c++){const l=P[r][c];h+=l?`<i style="--k:${K[l]};--d:${(.1+(r+c)*.08).toFixed(2)}s"></i>`:'<i></i>'}
 const ig=document.getElementById('ig');ig.innerHTML=h;
 // Solo en la app instalada (la que tiene pantalla de carga de Android): subir hasta el centro de la pantalla entera.
 // f = barra de estado + barra de gestos. Si el dato no es razonable (ventana aún sin medir, pantalla externa),
@@ -386,7 +388,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='28';
+const VERSION='29';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
