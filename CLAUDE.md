@@ -68,7 +68,7 @@ app en español de España, 24 h).
   adelantarlos como extra pidiéndolo en Claude; tocar uno abre su detalle y volver regresa a la lista en el mismo sitio; si hay algo que adelantar (atrasados o altas que no
   son de hoy), abajo van «Pedir 3 extra ↗» | «Repasar ↗» mitad y mitad: el primero abre un chat nuevo en el proyecto con «dame 3
   extra» escrito (`extraLink()`, `claude.ai/new?project=<uuid>&q=…`); en Android por `intent://` a Chrome, porque la app de
-  Claude pierde el proyecto con esa dirección y Chrome no (probado por Edu el 11/12); la lista y el detalle llevan «Repasar en Claude ↗», que abre el proyecto (en Android con un `intent://` a la app de Claude, `claudeLink()`, porque la PWA abriría una pestaña de Chrome; `url_<proyecto>` en `ajustes`, solo
+  Claude pierde el proyecto con esa dirección y Chrome no (probado por Edu el 11/12); la lista y el detalle llevan «Repasar en Claude ↗», que abre el proyecto (en Android con un `intent://` a Chrome, `claudeLink()`, como «Pedir 3 extra»; en el móvil de Edu está desactivado «Abrir enlaces compatibles» de la app de Claude, si no Chrome se los pasa a ella; `url_<proyecto>` en `ajustes`, solo
   `https://claude.ai/project/<uuid>`; sin fila no hay botón; las URL no van en el repo); tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.

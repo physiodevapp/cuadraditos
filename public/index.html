@@ -416,7 +416,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='37';
+const VERSION='38';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -683,13 +683,13 @@ function renderDay(){
 const RES={acierto:'Acierto',pista:'Pista',fallo:'Fallo'};
 const INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>';
 const EVERY=['','Se repasa cada día','Cada 3 días','Cada semana','Cada 2 semanas','Cada mes','Cada 2 meses'];
-// «Repasar en Claude»: en Android, la PWA abre los enlaces de fuera en una pestaña de Chrome aunque la app de
-// Claude tenga claude.ai verificado. Con un intent:// va directo a la app (com.anthropic.claude); si no está
-// instalada, Android abre la URL normal (browser_fallback_url). En el resto de sistemas, enlace normal.
+// «Repasar en Claude»: en Android se abre en Chrome con un intent:// (com.android.chrome), igual que «Pedir 3 extra»,
+// para tenerlo todo en el mismo sitio (Edu desactivó en Android «Abrir enlaces compatibles» de la app de Claude, si no
+// Chrome se lo pasaría a ella). Sin Chrome, Android abre la URL normal (browser_fallback_url). Fuera de Android, enlace normal.
 function claudeLink(u){
   if(!/Android/i.test(navigator.userAgent))return `href="${esc(u)}" target="_blank" rel="noopener"`;
   const x=new URL(u);
-  return `href="${esc(`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.anthropic.claude;S.browser_fallback_url=${encodeURIComponent(u)};end`)}"`;
+  return `href="${esc(`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`)}"`;
 }
 // «Pedir 3 extra»: chat nuevo en el proyecto con «dame 3 extra» ya escrito (new?project=…&q=…). La app de Claude de
 // Android pierde el proyecto con esta dirección, así que en Android se abre en Chrome (Chrome sí lo conserva).

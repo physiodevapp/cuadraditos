@@ -6,7 +6,7 @@ import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista } from './repasos.js';
 
-const APP_VERSION = '37';
+const APP_VERSION = '38';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
