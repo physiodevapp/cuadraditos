@@ -48,7 +48,8 @@ app en español de España, 24 h).
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
-  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 4). Tablas `puntos`,
+  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 9; la 9 hace que
+  adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app). Tablas `puntos`,
   `repasos`, `agenda` y `ajustes` (sin `owner`: solo las ve el correo de `ajustes.dueno`, que no va en el repo).
   Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
   los lee y no se marcan a mano. El cron (o `/api/state`, si falta) genera la `agenda` del día una vez (`agenda_generada`):
@@ -60,7 +61,10 @@ app en español de España, 24 h).
   (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
   próximos 7 días; tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
   bajo los puntos, la leyenda «Fallo ■■■ Acierto ⓘ» (sin rojo: el fallo es el verde más tenue) cambia la
-  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la lista y el detalle llevan «Repasar en Claude ↗», que abre el proyecto (en Android con un `intent://` a la app de Claude, `claudeLink()`, porque la PWA abriría una pestaña de Chrome; `url_<proyecto>` en `ajustes`, solo
+  hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («45 activos · … · 1 atrasado ›») cambia la hoja a
+  «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda
+  (Atrasados, Siguientes altas numeradas, Programados por fecha, Retirados; «Hoy» si están en la agenda de hoy), para
+  adelantarlos como extra pidiéndolo en Claude; tocar uno abre su detalle y volver regresa a la lista en el mismo sitio; la lista y el detalle llevan «Repasar en Claude ↗», que abre el proyecto (en Android con un `intent://` a la app de Claude, `claudeLink()`, porque la PWA abriría una pestaña de Chrome; `url_<proyecto>` en `ajustes`, solo
   `https://claude.ai/project/<uuid>`; sin fila no hay botón; las URL no van en el repo); tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
@@ -109,7 +113,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
   Volver da un paso atrás en las pantallas interiores (`goBack()`: «Cómo lo haces», confirmación de borrado y
-  «¿Es otro objetivo?» vuelven al objetivo; el detalle de un punto de Repasos vuelve a su proyecto) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
+  «¿Es otro objetivo?» vuelven al objetivo; el detalle de un punto de Repasos vuelve a su lista y «Lo que viene», a su proyecto) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
   Cada cambio de pantalla dentro de la hoja (`step()`/`slide()`) entra con un deslizamiento corto (180 ms, 16 px):
   adelante desde la derecha y atrás desde la izquierda, sea con el gesto o con un botón; abrir, cerrar o cambiar algo
   dentro de la misma pantalla no se anima, ni la altura de la hoja.

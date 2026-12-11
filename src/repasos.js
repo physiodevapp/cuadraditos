@@ -166,6 +166,33 @@ export async function repState(env, today, aj) {
   };
 }
 
+// «Lo que viene» de un proyecto (tocar «45 activos · … · 1 atrasado»): todos sus puntos, en el orden en que
+// los sacaría la agenda, para adelantarlos como extra. Grupos que suman los activos (más los retirados):
+// late = atrasados (fuera de la agenda de hoy), altas = sin ningún repaso, prox = con repasos y al día
+// (hoy en la agenda o más adelante), ret = retirados. `hoy` = está en la agenda de hoy.
+export async function repLista(env, today, p, aj) {
+  if (aj.generada !== today) await genAgenda(env, today, aj);
+  const rows = (await env.DB.prepare(
+    `SELECT p.id, p.titulo, p.bloque, p.estrella, p.caja, p.proximo, p.activo, p.creado,
+       EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) AS visto,
+       EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = ?2 AND a.punto_id = p.id) AS hoy,
+       (SELECT MAX(r.fecha) FROM repasos r WHERE r.punto_id = p.id) AS ultimo
+     FROM puntos p WHERE p.proyecto = ?1`).bind(p, today).all()).results;
+  const it = (r) => ({ id: r.id, titulo: r.titulo, bloque: r.bloque, star: !!r.estrella, caja: r.caja, proximo: r.proximo, hoy: !!r.hoy });
+  const cmp = (...ks) => (a, b) => { for (const k of ks) { const d = k(a, b); if (d) return d; } return 0; };
+  const by = (f) => (a, b) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0);
+  const act = rows.filter((r) => r.activo === 1);
+  // Mismo orden que genAgenda: atrasados por fecha, ★, caja; altas (las de hoy primero) por fecha, ★, creación
+  const late = act.filter((r) => r.visto && !r.hoy && r.proximo <= today)
+    .sort(cmp(by((r) => r.proximo), (a, b) => b.estrella - a.estrella, (a, b) => a.caja - b.caja, by((r) => r.id)));
+  const altas = act.filter((r) => !r.visto)
+    .sort(cmp((a, b) => b.hoy - a.hoy, by((r) => r.proximo), (a, b) => b.estrella - a.estrella, by((r) => r.creado), by((r) => r.id)));
+  const prox = act.filter((r) => r.visto && (r.hoy || r.proximo > today))
+    .sort(cmp((a, b) => b.hoy - a.hoy, by((r) => r.proximo), (a, b) => b.estrella - a.estrella, (a, b) => a.caja - b.caja, by((r) => r.id)));
+  const ret = rows.filter((r) => r.activo !== 1).sort(cmp(by((r) => r.ultimo || ''), by((r) => r.id))).reverse();
+  return { id: p, name: nameOf(p)[0], late: late.map(it), altas: altas.map(it), prox: prox.map(it), ret: ret.map(it) };
+}
+
 // Cron (cada 5 min): agenda al cambiar de día y aviso a su hora (una vez al día, dentro de la hora
 // siguiente y solo si queda algo). Devuelve el aviso a enviar al dueño, o null.
 export async function repCron(env, now) {
