@@ -153,4 +153,6 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   cambiar también los colores y el patrón de la apertura.
 - **Aviso flotante** (`#toast`): se descarta deslizándolo a cualquier lado (pasado un tercio o con
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
+- **Barras de desplazamiento** propias en toda la app (`::-webkit-scrollbar`): finas, separadas del borde y sin entrar
+  en las esquinas redondeadas (margen de 14 px arriba y abajo). Las pestañas, la cuadrícula y las ruedas siguen sin barra.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

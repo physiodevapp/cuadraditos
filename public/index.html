@@ -44,6 +44,12 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .plus{flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;border-style:dashed;color:var(--mute)}
 .plus svg{width:20px;height:20px}
 .tabs::-webkit-scrollbar{display:none}
+/* Barras de desplazamiento propias (toda la app): finas, separadas del borde y sin llegar a las esquinas redondeadas.
+   Las que se ocultan (pestañas, cuadrícula, ruedas) siguen ocultas con su display:none. */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent;margin-block:14px;margin-inline:14px}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 55%,transparent);background-clip:padding-box;border:3px solid transparent;border-radius:6px}
+::-webkit-scrollbar-corner{background:transparent}
 /* Difuminado en los extremos de la fila de pestañas, solo en el lado donde queda más (tabFade) */
 .tabs{--fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
 .tabs.fl{--fl:28px}
@@ -405,7 +411,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='34';
+const VERSION='35';
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
