@@ -317,6 +317,23 @@ button.cnt .chev{flex:none;width:20px;height:20px}
    Con un grupo largo, la hoja ocupa todo el alto para que cambiar de pestaña no la haga saltar. */
 .sheet.tall{height:calc(100dvh - max(24px,env(safe-area-inset-top)))}
 .sheet.tall .shb.cols{flex:1}
+/* ---------- Escritorio (pantalla ancha y ratón): la hoja es un panel lateral a la derecha, de todo el alto, que
+   forma parte de la vista: la principal se estrecha (body.side), sigue usable y sin oscurecer. Sin asa ni arrastre;
+   se cierra con Escape o al cambiar de pestaña. ---------- */
+@media (min-width:760px) and (hover:hover) and (pointer:fine){
+  body{transition:padding-right .28s cubic-bezier(.2,.8,.2,1)}
+  body.side{padding-right:452px}
+  body.side .scrim{display:none}
+  .sheet{top:12px;bottom:12px;right:12px;left:auto;margin:0;width:440px;max-width:calc(100vw - 24px);max-height:none;border-bottom:1px solid var(--line);border-radius:18px;box-shadow:none;transform:translateX(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.8,.2,1);touch-action:auto}
+  .sheet.open{transform:none}
+  .sheet::after,.grab{display:none}
+  .shb{flex:1;padding:24px 24px 22px}
+  .sheet.tall{height:auto}
+  .cell{cursor:pointer}
+  .cell:not(.sel):not(.fut):hover{box-shadow:inset 0 0 0 1px var(--mute)}
+  .tab:not([aria-selected=true]):hover,.lv button:hover,.rl button:hover,.plist button:hover{background:var(--soft)}
+  kbd{font:inherit;font-weight:600;color:var(--ink)}
+}
 .seg.grp{margin-top:14px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .seg.grp button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:52px;padding:4px 2px;line-height:1.15}
 .seg.grp b{font-size:18px;font-weight:700}
@@ -416,7 +433,8 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='38';
+const VERSION='39';
+const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
 // cuadrícula que un objetivo diario, pero no se marca a mano: lo marca Claude desde el chat de cada proyecto.
@@ -651,7 +669,9 @@ function renderGraph(){
 function renderDay(){
   const g=goal();if(!g)return;
   $('pick').hidden=!!g.rep;$('rpick').hidden=!g.rep;
-  $('tip').textContent=g.rep?'Se marca solo al terminar el repaso del día.':'Toca un cuadrado para marcar o corregir ese día.';
+  if(g.rep)$('tip').textContent='Se marca solo al terminar el repaso del día.';
+  else if(DESK.matches)$('tip').innerHTML='<kbd>1</kbd>–<kbd>4</kbd> marca el día · <kbd>0</kbd> lo quita · flechas para moverte · <kbd>Mayús</kbd> + ← → cambia de objetivo';
+  else $('tip').textContent='Toca un cuadrado para marcar o corregir ese día.';
   if(g.rep)return renderRep(g);
   const v=g.days[sel]||0,isT=sel===today();
   $('dayTitle').textContent=isT?'¿Cómo ha ido hoy?':'Corregir día';
@@ -847,7 +867,7 @@ function openSheet(kind,state={}){
     sh.hidden=false;sc.hidden=false;sh.classList.remove('bounce','drag');sh.style.transform='';sc.style.opacity='';
     sh.getBoundingClientRect();
     sh.classList.add('open');sc.classList.add('open');
-    $('main').inert=true;
+    if(DESK.matches)document.body.classList.add('side');else $('main').inert=true;
     armBack();
   }
   afterSheet(!was);
@@ -884,7 +904,7 @@ function closeSheet(){
   const sh=$('sheet'),sc=$('scrim');
   if(sh.contains(document.activeElement))document.activeElement.blur();
   sh.classList.remove('open','bounce','drag');sh.style.transform='';sc.classList.remove('open');sc.style.opacity='';
-  $('main').inert=false;
+  $('main').inert=false;document.body.classList.remove('side');
   hideT=setTimeout(()=>{if(!SH.kind){sh.hidden=true;sc.hidden=true;$('shb').innerHTML=''}},340);
   if(opener&&opener.isConnected)opener.focus({preventScroll:true});
   opener=null;
@@ -1237,7 +1257,7 @@ let drag=null,noClick=false;
 {
   const sh=$('sheet');
   sh.addEventListener('pointerdown',e=>{
-    if(e.button>0||!SH.kind)return;
+    if(e.button>0||!SH.kind||DESK.matches)return;
     if(e.target.closest('.wheel,input'))return;
     if(sh.classList.contains('scrolls')&&!e.target.closest('.grab'))return;
     const pl=e.target.closest('.plist');if(pl&&pl.scrollHeight>pl.clientHeight+1)return; // la lista se desplaza: no arrastrar desde ella
@@ -1326,7 +1346,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.l){setLevel(+b.dataset.l);return}
   if(b.dataset.g){
     if(b.dataset.g===goal()?.id){if(goal().rep)openSheet('repset',repSetState());else openSheet('goal',goalState(goal()));return}
-    active=b.dataset.g;sel=today();cache();render();scrollEnd();return;
+    if(SH.kind)closeSheet();active=b.dataset.g;sel=today();cache();render();scrollEnd();return;
   }
   if(b.dataset.edit){const g=byId(b.dataset.edit);if(g)openSheet('goal',goalState(g));return}
   if(b.dataset.p){pushAction(b.dataset.p);return}
@@ -1390,7 +1410,32 @@ document.addEventListener('keydown',e=>{
   // Intro en «Otra alternativa» la añade (no acepta toda la hoja)
   if(e.key==='Enter'&&e.target.id==='pba'){e.preventDefault();SH.pbUsual=$('pbu').value;addAlt();return}
   if(e.key==='Escape'&&SH.kind&&!watcher){if(!goBack())closeSheet()}
+  if(DESK.matches&&!(SH.kind&&$('sheet').contains(e.target)))shortcut(e);
 });
+// Atajos de escritorio (fuera del panel lateral y sin escribir en ningún campo):
+// 1–4 marca el nivel del día elegido, 0 lo quita, ↑ ↓ un día, ← → una semana (como en la cuadrícula),
+// Mayús + ← → objetivo anterior o siguiente.
+function shortcut(e){
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable]'))return;
+  const g=goal();if(!g)return;
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&SH.kind)closeSheet();
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    const ids=[...S.goals.map(x=>x.id),...(S.rep?[REP]:[])],i=ids.indexOf(g.id),n=ids[i+(e.key==='ArrowRight'?1:-1)];
+    e.preventDefault();if(n){active=n;sel=today();cache();render();scrollEnd();document.querySelector(`[data-g="${CSS.escape(n)}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'})}
+    return;
+  }
+  if(e.shiftKey)return;
+  const mv={ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7}[e.key];
+  if(mv){
+    e.preventDefault();const d=parse(sel);d.setDate(d.getDate()+mv);let k=key(d);
+    const lo=g.rep?S.rep.since:g.created;if(k>today())k=today();if(k<lo)k=lo;
+    if(k!==sel){sel=k;render();scrollToDay(k)}
+    return;
+  }
+  if(g.rep)return;
+  if(/^[1-4]$/.test(e.key)){e.preventDefault();setLevel(+e.key);return}
+  if(e.key==='0'||e.key==='Backspace'||e.key==='Delete'){const c=$('clear');if(c&&!c.hidden&&!c.disabled){e.preventDefault();c.click()}}
+}
 if('ResizeObserver' in window)new ResizeObserver(()=>layoutGraph()).observe($('board'));
 if(document.fonts)document.fonts.ready.then(updateMonths);
 let lastLoad=Date.now();
