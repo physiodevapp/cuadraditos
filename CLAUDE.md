@@ -158,4 +158,9 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   gesto rápido; si no, rebota). Descartarlo no deshace nada; mientras se arrastra no caduca.
 - **Barras de desplazamiento** propias en toda la app (`::-webkit-scrollbar`): finas, separadas del borde y sin entrar
   en las esquinas redondeadas (margen de 14 px arriba y abajo). Las pestañas, la cuadrícula y las ruedas siguen sin barra.
+- **Escritorio** (v39; pantalla ≥ 760 px con ratón, `DESK`): la hoja es un panel lateral derecho de todo el alto (440 px)
+  que forma parte de la vista: la principal se estrecha (`body.side`), no se oscurece ni queda `inert`, y la cuadrícula
+  recalcula sus semanas. Sin asa ni arrastre; se cierra con Escape (un paso atrás) o al cambiar de pestaña. Atajos fuera
+  del panel (`shortcut()`): 1–4 nivel, 0 quita, ↑ ↓ un día, ← → una semana, Mayús + ← → objetivo; el pie los explica.
+  Resaltado al pasar el ratón. En el móvil nada de esto aplica.
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

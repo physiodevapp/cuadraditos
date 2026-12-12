@@ -317,10 +317,14 @@ button.cnt .chev{flex:none;width:20px;height:20px}
    Con un grupo largo, la hoja ocupa todo el alto para que cambiar de pestaña no la haga saltar. */
 .sheet.tall{height:calc(100dvh - max(24px,env(safe-area-inset-top)))}
 .sheet.tall .shb.cols{flex:1}
-/* ---------- Escritorio (pantalla ancha y ratón): la hoja es un panel lateral a la derecha, de todo el alto,
-   que entra desde el borde; sin asa ni arrastre. La pantalla principal no se mueve. ---------- */
+/* ---------- Escritorio (pantalla ancha y ratón): la hoja es un panel lateral a la derecha, de todo el alto, que
+   forma parte de la vista: la principal se estrecha (body.side), sigue usable y sin oscurecer. Sin asa ni arrastre;
+   se cierra con Escape o al cambiar de pestaña. ---------- */
 @media (min-width:760px) and (hover:hover) and (pointer:fine){
-  .sheet{top:12px;bottom:12px;right:12px;left:auto;margin:0;width:440px;max-width:calc(100vw - 24px);max-height:none;border-bottom:1px solid var(--line);border-radius:18px;box-shadow:-16px 0 50px #0006;transform:translateX(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.8,.2,1);touch-action:auto}
+  body{transition:padding-right .28s cubic-bezier(.2,.8,.2,1)}
+  body.side{padding-right:452px}
+  body.side .scrim{display:none}
+  .sheet{top:12px;bottom:12px;right:12px;left:auto;margin:0;width:440px;max-width:calc(100vw - 24px);max-height:none;border-bottom:1px solid var(--line);border-radius:18px;box-shadow:none;transform:translateX(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.8,.2,1);touch-action:auto}
   .sheet.open{transform:none}
   .sheet::after,.grab{display:none}
   .shb{flex:1;padding:24px 24px 22px}
@@ -863,7 +867,7 @@ function openSheet(kind,state={}){
     sh.hidden=false;sc.hidden=false;sh.classList.remove('bounce','drag');sh.style.transform='';sc.style.opacity='';
     sh.getBoundingClientRect();
     sh.classList.add('open');sc.classList.add('open');
-    $('main').inert=true;
+    if(DESK.matches)document.body.classList.add('side');else $('main').inert=true;
     armBack();
   }
   afterSheet(!was);
@@ -900,7 +904,7 @@ function closeSheet(){
   const sh=$('sheet'),sc=$('scrim');
   if(sh.contains(document.activeElement))document.activeElement.blur();
   sh.classList.remove('open','bounce','drag');sh.style.transform='';sc.classList.remove('open');sc.style.opacity='';
-  $('main').inert=false;
+  $('main').inert=false;document.body.classList.remove('side');
   hideT=setTimeout(()=>{if(!SH.kind){sh.hidden=true;sc.hidden=true;$('shb').innerHTML=''}},340);
   if(opener&&opener.isConnected)opener.focus({preventScroll:true});
   opener=null;
@@ -1342,7 +1346,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.l){setLevel(+b.dataset.l);return}
   if(b.dataset.g){
     if(b.dataset.g===goal()?.id){if(goal().rep)openSheet('repset',repSetState());else openSheet('goal',goalState(goal()));return}
-    active=b.dataset.g;sel=today();cache();render();scrollEnd();return;
+    if(SH.kind)closeSheet();active=b.dataset.g;sel=today();cache();render();scrollEnd();return;
   }
   if(b.dataset.edit){const g=byId(b.dataset.edit);if(g)openSheet('goal',goalState(g));return}
   if(b.dataset.p){pushAction(b.dataset.p);return}
@@ -1406,14 +1410,15 @@ document.addEventListener('keydown',e=>{
   // Intro en «Otra alternativa» la añade (no acepta toda la hoja)
   if(e.key==='Enter'&&e.target.id==='pba'){e.preventDefault();SH.pbUsual=$('pbu').value;addAlt();return}
   if(e.key==='Escape'&&SH.kind&&!watcher){if(!goBack())closeSheet()}
-  if(!SH.kind&&DESK.matches)shortcut(e);
+  if(DESK.matches&&!(SH.kind&&$('sheet').contains(e.target)))shortcut(e);
 });
-// Atajos de escritorio (solo con la pantalla principal a la vista y sin escribir en ningún campo):
+// Atajos de escritorio (fuera del panel lateral y sin escribir en ningún campo):
 // 1–4 marca el nivel del día elegido, 0 lo quita, ↑ ↓ un día, ← → una semana (como en la cuadrícula),
 // Mayús + ← → objetivo anterior o siguiente.
 function shortcut(e){
   if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,[contenteditable]'))return;
   const g=goal();if(!g)return;
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&SH.kind)closeSheet();
   if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
     const ids=[...S.goals.map(x=>x.id),...(S.rep?[REP]:[])],i=ids.indexOf(g.id),n=ids[i+(e.key==='ArrowRight'?1:-1)];
     e.preventDefault();if(n){active=n;sel=today();cache();render();scrollEnd();document.querySelector(`[data-g="${CSS.escape(n)}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'})}
