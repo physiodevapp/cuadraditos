@@ -467,7 +467,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='41';
+const VERSION='42';
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -739,22 +739,20 @@ function renderDay(){
 const RES={acierto:'Acierto',pista:'Pista',fallo:'Fallo'};
 const INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>';
 const EVERY=['','Se repasa cada día','Cada 3 días','Cada semana','Cada 2 semanas','Cada mes','Cada 2 meses'];
-// «Repasar en Claude»: en Android se abre en Chrome con un intent:// (com.android.chrome), igual que «Pedir 3 extra»,
-// para tenerlo todo en el mismo sitio (Edu desactivó en Android «Abrir enlaces compatibles» de la app de Claude, si no
-// Chrome se lo pasaría a ella). Sin Chrome, Android abre la URL normal (browser_fallback_url). Fuera de Android, enlace normal.
-function claudeLink(u){
-  if(!/Android/i.test(navigator.userAgent))return `href="${esc(u)}" target="_blank" rel="noopener"`;
-  const x=new URL(u);
-  return `href="${esc(`intent://${x.host}${x.pathname}${x.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u)};end`)}"`;
-}
-// «Pedir 3 extra»: chat nuevo en el proyecto con «dame 3 extra» ya escrito (new?project=…&q=…). La app de Claude de
-// Android pierde el proyecto con esta dirección, así que en Android se abre en Chrome (Chrome sí lo conserva).
-function extraLink(u){
+// Chat nuevo en el proyecto con un texto ya escrito (claude.ai/new?project=<uuid>&q=…). La app de Claude de Android
+// pierde el proyecto con esta dirección, así que en Android se abre en Chrome con un intent:// (com.android.chrome), que
+// sí lo conserva (en el móvil de Edu está desactivado «Abrir enlaces compatibles» de la app de Claude; si no, Chrome se lo
+// pasaría a ella). Sin Chrome, Android abre la URL normal (browser_fallback_url). Fuera de Android, enlace normal.
+function chatLink(u,q){
   const id=(u.match(/\/project\/([0-9a-f-]{36})$/)||[])[1];if(!id)return '';
-  const w=`https://claude.ai/new?project=${id}&q=${encodeURIComponent('dame 3 extra')}`;
+  const path=`/new?project=${id}&q=${encodeURIComponent(q)}`,w='https://claude.ai'+path;
   if(!/Android/i.test(navigator.userAgent))return `href="${esc(w)}" target="_blank" rel="noopener"`;
-  return `href="${esc(`intent://claude.ai/new?project=${id}&q=${encodeURIComponent('dame 3 extra')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(w)};end`)}"`;
+  return `href="${esc(`intent://claude.ai${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(w)};end`)}"`;
 }
+// «Repasar en Claude» / «Repasar»: el primer mensaje ya pide el repaso, que las instrucciones de los proyectos hacen antes
+// de nada (plan, versión 8). «Pedir 3 extra»: adelantar como extra lo que viene.
+const claudeLink=u=>chatLink(u,'Vamos con el repaso de hoy');
+const extraLink=u=>chatLink(u,'dame 3 extra');
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
 function repStreaks(g){
