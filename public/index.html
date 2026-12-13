@@ -467,7 +467,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='40';
+const VERSION='41';
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -1139,7 +1139,7 @@ function repPtHTML(p,x,go){
   return `<p class="pdt" id="shTitle">${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</p><p class="sub">${esc(p.name)} · ${esc(x.bloque)}</p>
 <div class="pd"><div><span>Caja ${c} de 6<small>${EVERY[c]}</small></span><span class="boxes" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<i${i<=c?' class="on"':''}></i>`).join('')}</span></div>
 ${x.star?'<div><span>Clave <span class="star">★</span><small>Necesita 2 aciertos seguidos para subir</small></span></div>':''}
-<div><span>${x.extra?'Hoy, fuera de la agenda':'Hoy'}${moved}</span><em${x.resultado==='acierto'?' class="ok2"':''}>${hoy}</em></div></div>${go}`;
+<div><span>${x.extra?'Hoy, fuera de la agenda':'Hoy'}${moved}</span><em${x.resultado==='acierto'?' class="ok2"':''}>${hoy}</em></div></div>`;
 }
 // «Lo que viene» (tocar la línea de recuentos): todos los puntos del proyecto en el orden en que irían saliendo,
 // para adelantarlos como extra. Se pide al abrirla (GET /api/repasos/lista); mientras llega, la última que se vio.
@@ -1192,7 +1192,7 @@ function listPtHTML(p,x,go){
   return `<p class="pdt" id="shTitle">${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</p><p class="sub">${esc(p.name)} · ${esc(x.bloque)}</p>
 <div class="pd">${x.g==='altas'?'':`<div><span>Caja ${c} de 6<small>${EVERY[c]}</small></span><span class="boxes" aria-hidden="true">${[1,2,3,4,5,6].map(i=>`<i${i<=c?' class="on"':''}></i>`).join('')}</span></div>`}
 ${x.star?'<div><span>Clave <span class="star">★</span><small>Necesita 2 aciertos seguidos para subir</small></span></div>':''}
-<div><span>${st[0]}${st[1]?`<small>${st[1]}</small>`:''}</span><em${x.g==='late'?' class="lt"':x.hoy?' class="ok2"':''}>${whenTxt(x)}</em></div></div>${go}`;
+<div><span>${st[0]}${st[1]?`<small>${st[1]}</small>`:''}</span><em${x.g==='late'?' class="lt"':x.hoy?' class="ok2"':''}>${whenTxt(x)}</em></div></div>`;
 }
 // Ajustes de los repasos (tocar la pestaña activa): aviso diario, máximo por proyecto y altas al día
 const repSetState=()=>{const a=S.rep?.ajustes||{};return{on:!!a.hora,val:a.hora||'11:00',max:a.max||3,altas:a.altas??3}};
