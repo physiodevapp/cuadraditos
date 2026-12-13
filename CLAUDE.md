@@ -163,4 +163,9 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   recalcula sus semanas. Sin asa ni arrastre; se cierra con Escape (un paso atrás) o al cambiar de pestaña. Atajos fuera
   del panel (`shortcut()`): 1–4 nivel, 0 quita, ↑ ↓ un día, ← → una semana, Mayús + ← → objetivo; el pie los explica.
   Resaltado al pasar el ratón. En el móvil nada de esto aplica.
+- **Escritorio ancho** (v40; ≥ 1280 px con ratón, `WIDE`): columna «Hoy» siempre visible a la derecha (360 px,
+  `renderToday()`): una fila por objetivo (cuadrado de hoy, nivel, «2/4» de la semana; al pasar el ratón, los 4 niveles
+  para marcar hoy sin cambiar de objetivo; tocarla lo lleva a la vista principal), una por proyecto de Repasos (abre su
+  tarjeta) y el próximo aviso. Las tarjetas ocupan su sitio con el mismo ancho. En escritorio la cuadrícula muestra
+  el año entero si caben las 53 semanas con cuadrados de 11 px o más (hueco de 3 px; `layoutGraph()`).
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

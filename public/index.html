@@ -367,6 +367,39 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .ig i{border-radius:calc(var(--cc) * .18);background:#1d232b;position:relative}
 .ig i::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--k);animation:breathe 1s ease-in-out var(--d) infinite}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.15}}
+
+/* ---------- Escritorio ancho (≥ 1280 px con ratón): columna «Hoy» fija a la derecha (360 px). Una tarjeta abierta
+   ocupa su sitio, del mismo ancho, y al cerrarla vuelve «Hoy». ---------- */
+.today{display:none}
+@media (min-width:1280px) and (hover:hover) and (pointer:fine){
+  body{padding-right:372px}
+  .today{display:flex;flex-direction:column;position:fixed;z-index:19;top:12px;bottom:12px;right:12px;width:360px;box-sizing:border-box;background:var(--sheet);border:1px solid var(--line);border-radius:18px;padding:24px;transition:opacity .2s}
+  body.side .today{opacity:0}
+  .sheet{width:360px}
+  body.side{padding-right:372px}
+  .today h2{font-size:21px;margin:0}
+  .today .when{color:var(--mute);font-size:15px;margin:2px 0 16px}
+  .today .lab2{color:var(--mute);font-size:13px;font-weight:600;margin:18px 0 8px;text-transform:none}
+  .trow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);text-align:left;margin-bottom:8px;cursor:pointer;font:inherit;position:relative}
+  .trow:hover{background:var(--soft)}
+  .trow.on{border-color:var(--ink)}
+  .trow>i{flex:none;width:22px;height:22px;border-radius:5px;border:1px solid light-dark(#1f232812,#ffffff0d)}
+  .trow>i.l0{background:transparent;border:1.5px dashed var(--line)}
+  .trow .tn{flex:1;min-width:0}
+  .trow .tn b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trow .tn small{display:block;color:var(--mute);font-size:13px}
+  .trow .tw{color:var(--mute);font-size:14px;font-weight:600}
+  .trow .tw.ok{color:var(--acc)}
+  .qk{display:flex;gap:4px;opacity:0;transition:opacity .12s;position:absolute;right:10px;top:50%;transform:translateY(-50%);background:var(--soft);padding:4px;border-radius:9px}
+  .trow:hover .qk{opacity:1}
+  .qk button{width:30px;height:30px;min-height:0;padding:0;border-radius:7px;border:1px solid transparent;display:grid;place-items:center;background:transparent}
+  .qk button:hover{border-color:var(--ink)}
+  .qk button i{width:18px;height:18px;border-radius:4px;display:block}
+  .qk button[aria-pressed=true]{border-color:var(--ink)}
+  .tnext{margin-top:auto;color:var(--mute);font-size:14px;padding-top:14px;border-top:1px solid var(--line)}
+  .tnext b{color:var(--ink);font-weight:600}
+  .trow .dots{display:flex;gap:3px}.trow .dots i{width:12px;height:12px;border-radius:3px;display:block}
+}
 </style>
 </head>
 <body>
@@ -407,6 +440,7 @@ if(matchMedia('(display-mode: standalone)').matches){const f=screen.height-inner
 <footer><span><span id="sync">&nbsp;</span><button id="upd" type="button" hidden><i></i>Actualizar</button></span><span id="tip">Toca un cuadrado para marcar o corregir ese día.</span></footer>
 </div>
 <div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
+<aside class="today" id="today" aria-label="Hoy"></aside>
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1" hidden>
   <div class="grab" aria-hidden="true"></div>
@@ -433,7 +467,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='39';
+const VERSION='40';
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -599,13 +633,15 @@ function tabFade(){
 let G={n:0,step:0,g:3};
 function layoutGraph(){
   const sc=$('scroller'),gw=sc&&sc.parentElement;if(!sc)return;
-  const big=innerWidth>=900,g=big?4:3,target=big?17:15;
+  const big=innerWidth>=900;let g=big?4:3;const target=big?17:15;
   const W=gw.getBoundingClientRect().width-gw.firstElementChild.getBoundingClientRect().width-4-2*PAD;
   if(W<=0)return;
-  const n=Math.max(4,Math.min(WEEKS,Math.floor((W+g)/(target+g))));
+  let n=Math.max(4,Math.min(WEEKS,Math.floor((W+g)/(target+g))));
   // Tamaño entero: así cada semana mide un número exacto de píxeles y el encaje del
   // desplazamiento (que va en píxeles enteros) deja siempre las columnas completas.
-  const c=Math.floor(Math.min(target*1.25,(W-(n-1)*g)/n));
+  let c=Math.floor(Math.min(target*1.25,(W-(n-1)*g)/n));
+  // Escritorio: el año entero si caben las 53 semanas con cuadrados de 11 px o más (hueco de 3 px)
+  if(DESK.matches&&n<WEEKS){const g3=3,c3=Math.floor((W-(WEEKS-1)*g3)/WEEKS);if(c3>=11){n=WEEKS;c=c3;g=g3}}
   const b=$('board');b.style.setProperty('--c',c+'px');b.style.setProperty('--g',g+'px');
   sc.style.width=(n*c+(n-1)*g+2*PAD)+'px';
   const was=G.step;G={n,step:c+g,g};
@@ -1461,6 +1497,35 @@ scrollEnd();
 load().then(()=>{if(q.get('goal'))openFrom(q.get('goal'),q.get('day'))});
 // Si el permiso sigue dado, se renueva la suscripción en el servidor (por si cambió)
 if(pushOK()&&Notification.permission==='granted')getSub().then(([,s])=>s&&saveSub(s)).catch(()=>{});
+// ---------- Columna «Hoy» (escritorio ancho, WIDE) ----------
+// Una fila por objetivo (cuadrado de hoy, nivel, semana; al pasar el ratón, los 4 niveles para marcar hoy sin cambiar
+// de objetivo; tocarla lo lleva a la vista principal), una por proyecto de Repasos (abre su tarjeta) y el próximo aviso.
+const WIDE=matchMedia('(min-width:1280px) and (hover:hover) and (pointer:fine)');
+function weekCount(g){const d=parse(today()),w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);let n=0;for(let i=0;i<7;i++){if(g.days[key(d)]>0)n++;d.setDate(d.getDate()+1)}return n}
+function renderToday(){
+  const el=$('today');if(!el||!WIDE.matches)return;
+  const T=today(),now=new Date(),hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const rows=S.goals.map(g=>{
+    const v=g.days[T]||0,pw=g.per_week||7,n=weekCount(g);
+    const qk=g.habit_since?'':`<span class="qk">${[1,2,3,4].map(l=>`<button type="button" data-tl="${l}" data-tg="${esc(g.id)}" aria-pressed="${v===l}" title="${LV[l]}"><i class="l${l}"></i></button>`).join('')}</span>`;
+    return `<div class="trow${g.id===active?' on':''}" role="button" tabindex="0" data-tg="${esc(g.id)}"><i class="l${v}"></i><span class="tn"><b>${esc(g.name)}</b><small>${v?LV[v]:'Sin marcar'}</small></span><span class="tw${n>=pw?' ok':''}">${pw<7?`${Math.min(n,pw)}/${pw}`:`${n}/7`}</span>${qk}</div>`;
+  }).join('');
+  let rep='';
+  if(S.rep){rep='<p class="lab2">Repasos</p>'+(S.rep.projects||[]).map(p=>{const ag=p.items.filter(x=>!x.extra),k=ag.filter(x=>x.resultado).length;
+    return `<div class="trow" role="button" tabindex="0" data-trp="${esc(p.id)}"><span class="tn"><b>${esc(p.name)}</b><small>${ag.length?`${k} de ${ag.length}`:'Nada hoy'}${p.late?` · ${p.late} ${p.late===1?'atrasado':'atrasados'}`:''}</small></span><span class="dots">${ag.map(x=>`<i class="${resCls(x.resultado)}"></i>`).join('')}</span></div>`}).join('')}
+  const cand=S.goals.filter(g=>g.reminder&&!g.habit_since&&!(g.days[T]>0)&&g.reminder>hm).map(g=>[g.reminder,g.name]);
+  if(S.rep?.ajustes?.hora&&S.rep.ajustes.hora>hm)cand.push([S.rep.ajustes.hora,'Repasos']);
+  cand.sort();const nx=cand[0];
+  el.innerHTML=`<h2>Hoy</h2><p class="when">${esc(fmt(T))}</p><p class="lab2" style="margin-top:0">Objetivos</p>${rows}${rep}<p class="tnext">${nx?`Próximo aviso: <b>${esc(nx[1])}</b>, ${nx[0]}`:'No quedan avisos hoy'}</p>`;
+}
+{const r0=render;render=function(){r0();renderToday()};}
+$('today').addEventListener('click',e=>{
+  const q=e.target.closest('[data-tl]');if(q){const g=byId(q.dataset.tg);if(g){if(g.id!==active){active=g.id;sel=today();render();scrollEnd()}else sel=today();setLevel(+q.dataset.tl,g,today())}return}
+  const r=e.target.closest('[data-tg]');if(r){if(SH.kind)closeSheet();active=r.dataset.tg;sel=today();cache();render();scrollEnd();return}
+  const p=e.target.closest('[data-trp]');if(p){active=REP;sel=today();cache();render();scrollEnd();openSheet('rep',{p:p.dataset.trp});loadList(p.dataset.trp)}
+});
+WIDE.addEventListener('change',()=>render());
+
 }
 </script>
 </body>
