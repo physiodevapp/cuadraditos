@@ -160,12 +160,13 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   en las esquinas redondeadas (margen de 14 px arriba y abajo). Las pestañas, la cuadrícula y las ruedas siguen sin barra.
 - **Escritorio** (v39; pantalla ≥ 760 px con ratón, `DESK`): la hoja es un panel lateral derecho de todo el alto (440 px)
   que forma parte de la vista: la principal se estrecha (`body.side`), no se oscurece ni queda `inert`, y la cuadrícula
-  recalcula sus semanas. Sin asa ni arrastre; se cierra con Escape (un paso atrás) o al cambiar de pestaña. Atajos fuera
+  recalcula sus semanas. Sin asa ni arrastre; se cierra con la X de arriba a la derecha (solo en escritorio, `.shx`), con Escape (un paso atrás) o al cambiar de pestaña. Atajos fuera
   del panel (`shortcut()`): 1–4 nivel, 0 quita, ↑ ↓ un día, ← → una semana, Mayús + ← → objetivo; el pie los explica.
   Resaltado al pasar el ratón. En el móvil nada de esto aplica.
 - **Escritorio ancho** (v40; ≥ 1280 px con ratón, `WIDE`): columna «Hoy» siempre visible a la derecha (360 px,
   `renderToday()`): una fila por objetivo (cuadrado de hoy, nivel, «2/4» de la semana; al pasar el ratón, los 4 niveles
   para marcar hoy sin cambiar de objetivo; tocarla lo lleva a la vista principal), una por proyecto de Repasos (abre su
-  tarjeta) y el próximo aviso. Las tarjetas ocupan su sitio con el mismo ancho. En escritorio la cuadrícula muestra
+  tarjeta) y el próximo aviso (mismas reglas que el cron: sin marcar, semana sin cumplir, no hábitos; Repasos solo si queda algo).
+  La columna usa la clase `.hoy` (no `.today`, que es el cuadrado de hoy de la cuadrícula). Las tarjetas ocupan su sitio con el mismo ancho. En escritorio la cuadrícula muestra
   el año entero si caben las 53 semanas con cuadrados de 11 px o más (hueco de 3 px; `layoutGraph()`).
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

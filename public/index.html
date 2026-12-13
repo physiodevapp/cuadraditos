@@ -121,6 +121,7 @@ footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .toast button{flex:none;background:transparent;color:var(--bg);border-color:transparent;font-weight:700;text-decoration:underline}
 
 /* ---------- Hoja que sube desde abajo ---------- */
+.shx{display:none}
 .scrim{position:fixed;inset:0;z-index:20;background:var(--scrim);opacity:0;transition:opacity .28s;touch-action:none}
 .scrim.open{opacity:1}
 .sheet{position:fixed;z-index:21;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:calc(100dvh - max(24px,env(safe-area-inset-top)));display:flex;flex-direction:column;background:var(--sheet);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px #0005;transform:translateY(calc(100% + 40px));transition:transform .3s cubic-bezier(.2,.8,.2,1);touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
@@ -327,6 +328,10 @@ button.cnt .chev{flex:none;width:20px;height:20px}
   .sheet{top:12px;bottom:12px;right:12px;left:auto;margin:0;width:440px;max-width:calc(100vw - 24px);max-height:none;border-bottom:1px solid var(--line);border-radius:18px;box-shadow:none;transform:translateX(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.8,.2,1);touch-action:auto}
   .sheet.open{transform:none}
   .sheet::after,.grab{display:none}
+  .shx{display:grid;place-items:center;position:absolute;top:14px;right:14px;z-index:2;width:36px;height:36px;min-height:0;padding:0;border-radius:10px;border:0;background:transparent;color:var(--mute)}
+  .shx:hover{background:var(--soft);color:var(--ink)}
+  .shx svg{width:20px;height:20px}
+  .shb h2{padding-right:36px}
   .shb{flex:1;padding:24px 24px 22px}
   .sheet.tall{height:auto}
   .cell{cursor:pointer}
@@ -370,16 +375,16 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 
 /* ---------- Escritorio ancho (≥ 1280 px con ratón): columna «Hoy» fija a la derecha (360 px). Una tarjeta abierta
    ocupa su sitio, del mismo ancho, y al cerrarla vuelve «Hoy». ---------- */
-.today{display:none}
+.hoy{display:none}
 @media (min-width:1280px) and (hover:hover) and (pointer:fine){
   body{padding-right:372px}
-  .today{display:flex;flex-direction:column;position:fixed;z-index:19;top:12px;bottom:12px;right:12px;width:360px;box-sizing:border-box;background:var(--sheet);border:1px solid var(--line);border-radius:18px;padding:24px;transition:opacity .2s}
-  body.side .today{opacity:0}
+  .hoy{display:flex;flex-direction:column;position:fixed;z-index:19;top:12px;bottom:12px;right:12px;width:360px;box-sizing:border-box;background:var(--sheet);border:1px solid var(--line);border-radius:18px;padding:24px;transition:opacity .2s}
+  body.side .hoy{opacity:0}
   .sheet{width:360px}
   body.side{padding-right:372px}
-  .today h2{font-size:21px;margin:0}
-  .today .when{color:var(--mute);font-size:15px;margin:2px 0 16px}
-  .today .lab2{color:var(--mute);font-size:13px;font-weight:600;margin:18px 0 8px;text-transform:none}
+  .hoy h2{font-size:21px;margin:0}
+  .hoy .when{color:var(--mute);font-size:15px;margin:2px 0 16px}
+  .hoy .lab2{color:var(--mute);font-size:13px;font-weight:600;margin:18px 0 8px;text-transform:none}
   .trow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);text-align:left;margin-bottom:8px;cursor:pointer;font:inherit;position:relative}
   .trow:hover{background:var(--soft)}
   .trow.on{border-color:var(--ink)}
@@ -440,10 +445,11 @@ if(matchMedia('(display-mode: standalone)').matches){const f=screen.height-inner
 <footer><span><span id="sync">&nbsp;</span><button id="upd" type="button" hidden><i></i>Actualizar</button></span><span id="tip">Toca un cuadrado para marcar o corregir ese día.</span></footer>
 </div>
 <div class="banner" id="login" hidden><span>La sesión ha caducado.</span><button type="button" id="relogin">Entrar de nuevo</button></div>
-<aside class="today" id="today" aria-label="Hoy"></aside>
+<aside class="hoy" id="today" aria-label="Hoy"></aside>
 <div class="scrim" id="scrim" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" tabindex="-1" hidden>
   <div class="grab" aria-hidden="true"></div>
+  <button class="shx" id="shx" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="shb" id="shb"></div>
 </section>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
@@ -467,7 +473,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='42';
+const VERSION='43';
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -1321,6 +1327,7 @@ let drag=null,noClick=false;
   sh.addEventListener('transitionend',e=>{if(e.target===sh)sh.classList.remove('bounce')});
   sh.addEventListener('click',e=>{if(noClick){e.preventDefault();e.stopPropagation();noClick=false}},true);
   $('scrim').addEventListener('click',closeSheet);
+  $('shx').addEventListener('click',closeSheet);
 }
 addEventListener('resize',()=>{if(SH.kind)fitSheet()});
 $('tabs').addEventListener('scroll',tabFade,{passive:true});
@@ -1511,8 +1518,12 @@ function renderToday(){
   let rep='';
   if(S.rep){rep='<p class="lab2">Repasos</p>'+(S.rep.projects||[]).map(p=>{const ag=p.items.filter(x=>!x.extra),k=ag.filter(x=>x.resultado).length;
     return `<div class="trow" role="button" tabindex="0" data-trp="${esc(p.id)}"><span class="tn"><b>${esc(p.name)}</b><small>${ag.length?`${k} de ${ag.length}`:'Nada hoy'}${p.late?` · ${p.late} ${p.late===1?'atrasado':'atrasados'}`:''}</small></span><span class="dots">${ag.map(x=>`<i class="${resCls(x.resultado)}"></i>`).join('')}</span></div>`}).join('')}
-  const cand=S.goals.filter(g=>g.reminder&&!g.habit_since&&!(g.days[T]>0)&&g.reminder>hm).map(g=>[g.reminder,g.name]);
-  if(S.rep?.ajustes?.hora&&S.rep.ajustes.hora>hm)cand.push([S.rep.ajustes.hora,'Repasos']);
+  // Próximo aviso, con las reglas del cron: objetivo con hora, sin marcar hoy, que no es hábito y no ha cumplido la
+  // semana (la primera semana pide menos, como weekTarget); Repasos solo si queda algo de la agenda de hoy.
+  const wkT=g=>{const m=parse(T);m.setDate(m.getDate()-(m.getDay()+6)%7);const st=g.created>key(m)?parse(g.created):m;return Math.min(g.per_week||7,7-Math.round((st-m)/864e5))};
+  const cand=S.goals.filter(g=>g.reminder&&!g.habit_since&&!(g.days[T]>0)&&g.reminder>hm&&weekCount(g)<wkT(g)).map(g=>[g.reminder,g.name]);
+  const repLeft=(S.rep?.projects||[]).some(p=>p.items.some(x=>!x.extra&&!x.resultado));
+  if(S.rep?.ajustes?.hora&&S.rep.ajustes.hora>hm&&repLeft)cand.push([S.rep.ajustes.hora,'Repasos']);
   cand.sort();const nx=cand[0];
   el.innerHTML=`<h2>Hoy</h2><p class="when">${esc(fmt(T))}</p><p class="lab2" style="margin-top:0">Objetivos</p>${rows}${rep}<p class="tnext">${nx?`Próximo aviso: <b>${esc(nx[1])}</b>, ${nx[0]}`:'No quedan avisos hoy'}</p>`;
 }
