@@ -1,0 +1,50 @@
+# Historial de versiones
+
+Versionado `MAYOR.MENOR.ARREGLO` (criterio en `CLAUDE.md`, apartado «Despliegue»). Hasta la v46 la
+versión era un número único; la columna «Antes» da su equivalencia, reconstruida a partir de cada cambio.
+
+| Versión | Antes | Qué cambió |
+|---|---|---|
+| 3.15.1 | v46 | Casilla discontinua con el número dentro; cabecera «← adónde se vuelve» en escritorio |
+| 3.15.0 | v45 | «←» en escritorio, casilla para elegir extra, «Repasar» solo si queda algo hoy |
+| 3.14.0 | v44 | En «Lo que viene» se eligen los puntos que pedir como extra |
+| 3.13.3 | v43 | El cuadrado de hoy vuelve a su sitio; X en el panel de escritorio; próximo aviso con las reglas del cron |
+| 3.13.2 | v42 | «Repasar en Claude» abre un chat nuevo con «Vamos con el repaso de hoy» escrito |
+| 3.13.1 | v41 | El detalle de un punto de Repasos ya no lleva «Repasar en Claude» |
+| 3.13.0 | v40 | Escritorio ancho: columna «Hoy» fija y el año entero en la cuadrícula |
+| 3.12.0 | v39 | Versión de escritorio: panel lateral integrado y atajos de teclado |
+| 3.11.2 | v38 | «Repasar en Claude» también se abre en Chrome en Android |
+| 3.11.1 | v37 | «Lo que viene» entra de una vez, sin «Cargando…» ni salto |
+| 3.11.0 | v36 | «Pedir 3 extra» en «Lo que viene» |
+| 3.10.1 | v35 | Barras de desplazamiento finas que no entran en las esquinas |
+| 3.10.0 | v34 | «Lo que viene» con pestañas fijas, un grupo cada vez |
+| 3.9.1 | v33 | La línea de recuentos de Repasos usa los grupos de «Lo que viene» |
+| 3.9.0 | v32 | Repasos: «Lo que viene» para adelantar atrasados y altas como extra |
+| 3.8.7 | v31 | La D de domingo en la última fila |
+| 3.8.6 | v30 | Las letras de los días coinciden con su fila |
+| 3.8.5 | v29 | La ola de la apertura acaba antes del fundido |
+| 3.8.4 | v28 | «Repasar en Claude» abre la app de Claude en Android |
+| 3.8.3 | v27 | La apertura calcula en cada móvil cuánto subir el icono |
+| 3.8.2 | v26 | Sin la línea gris arriba al abrir |
+| 3.8.1 | v25 | Apertura sin salto y sin desplazamiento |
+| 3.8.0 | v24 | Pantalla de apertura con el icono animado |
+| 3.7.1 | v23 | Difuminado en los extremos de la fila de pestañas |
+| 3.7.0 | v22 | Leyendas de Repasos y deslizamiento entre pantallas de la hoja |
+| 3.6.0 | v21 | Repasos: detalle de cada punto y «Repasar en Claude» |
+| 3.5.0 | v20 | Pestaña «Repasos» (calendario Leitner de los proyectos de estudio) |
+| 3.4.0 | v19 | Premio al marcar el día y al cumplir la semana |
+| 3.3.2 | v18 | Texto del aviso flotante centrado cuando no lleva acción |
+| 3.3.1 | v17 | Marco del día seleccionado por dentro |
+| 3.3.0 | v16 | Volver paso a paso, sugerencias recordadas y aviso flotante más fluido |
+| 3.2.1 | v15 | Textos de la hoja del objetivo en una línea |
+| 3.2.0 | v14 | IA para el plan B (sugerir alternativas y juicio al renombrar) |
+| 3.1.0 | v13 | Plan B, semanas cumplidas en la cuadrícula y significado del nivel |
+| 3.0.0 | v12 | Niveles nuevos (1–4), días por semana, huecos y hábitos (cambia el significado de los datos) |
+| 2.2.1 | v11 | «Avisos y tema»: tema arriba y solo la lista se desplaza |
+| 2.2.0 | v10 | Versión nueva: aviso flotante de 5 s además del «Actualizar» verde |
+| 2.1.3 | v9 | Versión nueva: «Actualizar» discreto abajo |
+| 2.1.2 | v8 | La hoja de la campana se llama «Avisos y tema» |
+| 2.1.1 | v7 | El aviso deslizado ya no reaparece en diagonal |
+| 2.1.0 | v3–v6 | Botón «+» fijo, «Avisarme cada día», aviso deslizable, versión visible, aviso de actualización y tema |
+| 2.0.0 | v2 | Rediseño del 04-12: hojas inferiores, selector de hora propio y cuadrícula sin cortes |
+| 1.0.0 | v1 | Primera versión (03-12): PWA, Worker con D1 y recordatorios Web Push |

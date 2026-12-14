@@ -364,13 +364,24 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(r.projects.find((p) => p.id === 'prueba').late, 0, 'las altas en espera no son atrasados');
 }
 
-// Versión: la misma en la app, el service worker y el Worker
+// Versión: MAYOR.MENOR.ARREGLO, la misma en la app, el service worker y el Worker
 {
-  const app = fs.readFileSync(ROOT + 'public/index.html', 'utf8').match(/const VERSION='(\d+)'/)[1];
-  const sw = fs.readFileSync(ROOT + 'public/sw.js', 'utf8').match(/cuadraditos-v(\d+)/)[1];
-  const wk = fs.readFileSync(ROOT + 'src/worker.js', 'utf8').match(/APP_VERSION = '(\d+)'/)[1];
+  const html = fs.readFileSync(ROOT + 'public/index.html', 'utf8');
+  const SEMVER = '(\\d+\\.\\d+\\.\\d+)';
+  const app = html.match(new RegExp("const VERSION='" + SEMVER + "'"))?.[1];
+  const sw = fs.readFileSync(ROOT + 'public/sw.js', 'utf8').match(new RegExp("'cuadraditos-v" + SEMVER + "'"))?.[1];
+  const wk = fs.readFileSync(ROOT + 'src/worker.js', 'utf8').match(new RegExp("APP_VERSION = '" + SEMVER + "'"))?.[1];
+  assert.ok(app && sw && wk, 'las tres versiones deben tener la forma MAYOR.MENOR.ARREGLO (p. ej. 3.15.1)');
   assert.equal(app, sw, 'VERSION de index.html y CACHE de sw.js deben coincidir');
   assert.equal(app, wk, 'VERSION de index.html y APP_VERSION del Worker deben coincidir');
   assert.equal((await call('GET', '/api/state')).j.version, wk);
+  assert.ok(fs.readFileSync(ROOT + 'VERSIONES.md', 'utf8').includes('| ' + wk + ' |'), 'VERSIONES.md debe tener una fila para ' + wk);
+  // Comparación del aviso «Hay una versión nueva»: número a número, no como texto
+  const newer = new Function('return ' + html.match(/function newer\(a,b\)\{.*\}/)[0])();
+  assert.equal(newer('3.10.0', '3.9.2'), true);
+  assert.equal(newer('3.15.2', '3.15.1'), true);
+  assert.equal(newer('4.0.0', '3.15.1'), true);
+  assert.equal(newer('3.15.1', '3.15.1'), false);
+  assert.equal(newer('3.9.9', '3.15.1'), false);
 }
 console.log('Todas las pruebas pasan');
