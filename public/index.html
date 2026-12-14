@@ -771,8 +771,9 @@ function chatLink(u,q){
 // de nada (plan, versión 8). «Pedir 3 extra»: adelantar como extra lo que viene.
 const claudeLink=u=>chatLink(u,'Vamos con el repaso de hoy');
 const extraLink=u=>chatLink(u,'dame 3 extra');
-// v44: con puntos elegidos en «Lo que viene», el chat pide esos (nombres completos, en el orden de la lista; plan, versión 10)
-const pickLink=(u,ts)=>chatLink(u,'dame como extra: '+ts.map(t=>`«${t}»`).join(', '));
+// v44: con puntos elegidos en «Lo que viene», el chat pide esos, en el orden de la lista: «título» [id]. Claude los busca
+// por el ID; el título es para leer (puede llevar comas o «», así que no sirve para partir el mensaje; plan, versión 10)
+const pickLink=(u,xs)=>chatLink(u,'dame como extra: '+xs.map(x=>`«${x.titulo}» [${x.id}]`).join(', '));
 const PICK_MAX=5;
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
@@ -1195,7 +1196,7 @@ function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas'].flatMa
 function listBot(p,go){
   const L=LISTS[p.id];if(!L||!p.url)return go;
   const ch=picked(L);
-  const xl=ch.length?pickLink(p.url,ch.map(x=>x.titulo)):(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
+  const xl=ch.length?pickLink(p.url,ch):(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
   if(!xl)return go;
   const lab=ch.length===1?'Pedir este':ch.length?`Pedir estos ${ch.length}`:'Pedir 3 extra';
   return `<div class="two"><a ${xl}>${lab}${EXT}</a><a class="ok" ${claudeLink(p.url)}>Repasar${EXT}</a></div>`;
