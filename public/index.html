@@ -347,6 +347,18 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .pbot{flex:none;margin-top:auto;padding-top:14px}
 .pt em.lt{color:var(--warn)}
 .pd em.lt{color:var(--warn)}
+/* v44: en «Lo que viene», el número (o «Hace N días») de atrasados y altas se toca para elegir qué pedir como extra;
+   el resto de la fila sigue abriendo el detalle. Elegido: círculo verde con ✓ en el mismo sitio. */
+.pr{display:flex;align-items:stretch}
+.pr+.pr{border-top:1px solid var(--line)}
+.pr>.pt{flex:1;min-width:0;padding-right:0}
+.pk{flex:none;display:flex;align-items:center;justify-content:center;min-width:56px;padding:0 14px 0 8px;border:0;border-radius:0;background:transparent;color:inherit}
+.pk em{font-style:normal;font-size:14px;font-weight:600;color:var(--mute);white-space:nowrap}
+.pk em.lt{color:var(--warn)}
+.pk .ck{display:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;align-items:center;justify-content:center}
+.pk .ck svg{width:16px;height:16px}
+.pk[aria-pressed=true] em{display:none}
+.pk[aria-pressed=true] .ck{display:flex}
 .step{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-top:6px}
 .step>span:first-child{font-weight:600}
 .step small{display:block;color:var(--mute);font-weight:400;font-size:14px}
@@ -473,7 +485,7 @@ let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='43';
+const VERSION='44';
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -759,6 +771,10 @@ function chatLink(u,q){
 // de nada (plan, versión 8). «Pedir 3 extra»: adelantar como extra lo que viene.
 const claudeLink=u=>chatLink(u,'Vamos con el repaso de hoy');
 const extraLink=u=>chatLink(u,'dame 3 extra');
+// v44: con puntos elegidos en «Lo que viene», el chat pide esos (nombres completos, en el orden de la lista; plan, versión 10)
+const pickLink=(u,ts)=>chatLink(u,'dame como extra: '+ts.map(t=>`«${t}»`).join(', '));
+const PICK_MAX=5;
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>';
 const resCls=r=>r==='acierto'?'l3':r==='pista'?'l2':r==='fallo'?'l1':'l0';
 function repStreaks(g){
@@ -1171,23 +1187,48 @@ function whenTxt(x){
 const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes altas','alta','altas'],['prox','Programados','programado','programados'],['ret','Retirados','retirado','retirados']];
 // Grupo elegido: el que se tocó o, si no, el primero que tenga algo
 const curGrp=L=>{const ok=GRP.filter(([g])=>L[g].length).map(([g])=>g);return ok.includes(SH.lg)?SH.lg:ok[0]||'late'};
+// Se pueden elegir para pedirlos como extra: los atrasados y las altas que no están en la agenda de hoy
+const pickable=(x,g)=>g==='late'||(g==='altas'&&!x.hoy);
+// Elegidos que siguen en la lista, en su orden (atrasados y luego altas)
+function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas'].flatMap(g=>L[g].filter(x=>pickable(x,g)&&s.has(x.id))):[]}
+// Botones de abajo: con algo elegido, «Pedir estos N»; si no, «Pedir 3 extra» (si hay algo que adelantar)
+function listBot(p,go){
+  const L=LISTS[p.id];if(!L||!p.url)return go;
+  const ch=picked(L);
+  const xl=ch.length?pickLink(p.url,ch.map(x=>x.titulo)):(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
+  if(!xl)return go;
+  const lab=ch.length===1?'Pedir este':ch.length?`Pedir estos ${ch.length}`:'Pedir 3 extra';
+  return `<div class="two"><a ${xl}>${lab}${EXT}</a><a class="ok" ${claudeLink(p.url)}>Repasar${EXT}</a></div>`;
+}
 function listHTML(p,go){
   const L=LISTS[p.id];
-  const head=`<h2 id="shTitle">${esc(p.name)} · todo</h2><p class="sub">En el orden en que irán saliendo. Para adelantar los primeros, pide extra en Claude.</p>`;
+  const canPick=p.url&&L&&(L.late.length||L.altas.some(x=>!x.hoy));
+  const head=`<h2 id="shTitle">${esc(p.name)} · todo</h2><p class="sub">En el orden en que irán saliendo. ${canPick?'Toca el número para elegir qué pedir como extra.':'Para adelantar los primeros, pide extra en Claude.'}</p>`;
   if(!L)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Cargando…</p></div><div class="pbot">${go}</div>`;
   const gs=GRP.filter(([g])=>L[g].length),cur=curGrp(L);
   if(!gs.length)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Aún no hay puntos en este proyecto.</p></div><div class="pbot">${go}</div>`;
-  let k=0;
+  let k=0;const on=new Set(SH.pick||[]);
   const row=(x,g)=>{
     const em=g==='altas'&&!x.hoy?++k:whenTxt({...x,g});
     const sm=g==='altas'?esc(x.bloque):`${esc(x.bloque)} · caja ${x.caja}`;
-    return `<button class="pt ni" type="button" data-pt="${esc(x.id)}"><span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${sm}</small></span><em${g==='late'?' class="lt"':x.hoy?' class="ok2"':''}>${em}</em></button>`;
+    const cls=g==='late'?' class="lt"':x.hoy?' class="ok2"':'';
+    const body=`<span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${sm}</small></span>`;
+    if(!(p.url&&pickable(x,g)))return `<button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}<em${cls}>${em}</em></button>`;
+    return `<div class="pr"><button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}</button><button class="pk" type="button" data-pk="${esc(x.id)}" aria-pressed="${on.has(x.id)}" aria-label="Elegir para pedir como extra"><em${cls}>${em}</em><i class="ck">${CHECK}</i></button></div>`;
   };
   const tabs=gs.map(([g,,one,many])=>{const n=L[g].length;return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"><b>${n}</b><small>${n===1?one:many}</small></button>`}).join('');
-  // Algo que adelantar (atrasados o altas que no son de hoy) y enlace al proyecto: «Pedir 3 extra» junto a «Repasar»
-  const xl=p.url&&(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
-  const bot=xl?`<div class="two"><a ${xl}>Pedir 3 extra${EXT}</a><a class="ok" ${claudeLink(p.url)}>Repasar${EXT}</a></div>`:go;
-  return `<div class="pfix">${head}<div class="seg grp" role="tablist" style="--n:${gs.length}">${tabs}</div></div><div class="plist grpl" role="tabpanel">${L[cur].map(x=>row(x,cur)).join('')}</div><div class="pbot">${bot}</div>`;
+  return `<div class="pfix">${head}<div class="seg grp" role="tablist" style="--n:${gs.length}">${tabs}</div></div><div class="plist grpl" role="tabpanel">${L[cur].map(x=>row(x,cur)).join('')}</div><div class="pbot">${listBot(p,go)}</div>`;
+}
+// Elegir o quitar un punto sin repintar la hoja (no se mueve la lista): solo su botón y los de abajo
+function togglePick(id){
+  const p=(S.rep?.projects||[]).find(x=>x.id===SH.p),L=p&&LISTS[p.id];if(!L)return;
+  const ids=picked(L).map(x=>x.id);
+  if(ids.includes(id))SH.pick=ids.filter(x=>x!==id);
+  else if(ids.length>=PICK_MAX){showToast(`Como mucho ${PICK_MAX} a la vez`);return}
+  else SH.pick=[...ids,id];
+  const b=document.querySelector(`.pk[data-pk="${CSS.escape(id)}"]`);if(b)b.setAttribute('aria-pressed',SH.pick.includes(id));
+  const go=p.url?`<a class="ok wide" ${claudeLink(p.url)}>Repasar en Claude${EXT}</a>`:'';
+  const pb=document.querySelector('.pbot');if(pb)pb.innerHTML=listBot(p,go);
 }
 // Detalle de un punto desde «Lo que viene»: caja, ★ y cuándo le toca. Volver regresa a la lista.
 function listPtHTML(p,x,go){
@@ -1379,6 +1420,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.k){if(goal()?.rep){repDay(b.dataset.k);return}sel=b.dataset.k;render();return}
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});loadList(b.dataset.rp);return}
   if(b.dataset.pt&&SH.kind==='rep'){if(SH.list)SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
+  if(b.dataset.pk&&SH.kind==='rep'){togglePick(b.dataset.pk);return}
   if(b.dataset.lg&&SH.kind==='rep'){if(SH.lg!==b.dataset.lg){SH.lg=b.dataset.lg;renderSheet();afterSheet()}return}
   if(b.dataset.st){
     const k=b.dataset.st,[lo,hi]=LIM[k];SH[k]=Math.max(lo,Math.min(hi,SH[k]+ +b.dataset.d));
