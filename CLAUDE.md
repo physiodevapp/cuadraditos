@@ -48,8 +48,9 @@ app en español de España, 24 h).
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
-  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 9; la 9 hace que
-  adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app). Tablas `puntos`,
+  «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 10; la 9 hace que
+  adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app;
+  la 10 añade «Extra elegidos»: Claude busca por ID los puntos que manda «Pedir estos N»). Tablas `puntos`,
   `repasos`, `agenda` y `ajustes` (sin `owner`: solo las ve el correo de `ajustes.dueno`, que no va en el repo).
   Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
   los lee y no se marcan a mano. El cron (o `/api/state`, si falta) genera la `agenda` del día una vez (`agenda_generada`):
@@ -65,7 +66,7 @@ app en español de España, 24 h).
   «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda,
   un grupo cada vez con pestañas fijas arriba (Atrasados, Siguientes altas numeradas, Programados por fecha, Retirados;
   solo los que tienen algo; «Hoy» si están en la agenda de hoy), la lista en su recuadro y el botón fijo abajo, para
-  adelantarlos como extra pidiéndolo en Claude; tocar uno abre su detalle y volver regresa a la lista en el mismo sitio; si hay algo que adelantar (atrasados o altas que no
+  adelantarlos como extra pidiéndolo en Claude; tocar el número de un atrasado o de un alta que no es de hoy lo elige (✓ verde, hasta 5, entre pestañas; se olvida al cerrar la hoja; v44) y el botón pasa a «Pedir estos N ↗», con «dame como extra: «título» [id], «título» [id]» (en el orden de la lista; Claude busca por el ID, porque un título puede llevar «»; plan versión 10); tocar el resto de la fila abre su detalle y volver regresa a la lista en el mismo sitio; si hay algo que adelantar (atrasados o altas que no
   son de hoy), abajo van «Pedir 3 extra ↗» | «Repasar ↗» mitad y mitad: el primero abre un chat nuevo en el proyecto con «dame 3
   extra» escrito (`extraLink()`, `claude.ai/new?project=<uuid>&q=…`); en Android por `intent://` a Chrome, porque la app de
   Claude pierde el proyecto con esa dirección y Chrome no (probado por Edu el 11/12); la hoja del proyecto lleva «Repasar en Claude ↗» (el detalle de un punto no lleva botón, desde v41: el repaso del día se hace en bloque y un enlace a un punto suelto haría dejar los demás), que abre un chat nuevo en el proyecto con «Vamos con el repaso de hoy» escrito (v42; refuerza que el primer mensaje empiece por los repasos, plan versión 8; `claudeLink()` y `extraLink()` usan `chatLink()`; en Android con un `intent://` a Chrome, como «Pedir 3 extra»; en el móvil de Edu está desactivado «Abrir enlaces compatibles» de la app de Claude, si no Chrome se los pasa a ella; `url_<proyecto>` en `ajustes`, solo
