@@ -82,9 +82,21 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-vN`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · vN»)
-y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba.
-Si la app abierta ve en `/api/state` una versión mayor que la suya, sale el aviso flotante «Hay una
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.15.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.15.1»)
+y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
+Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
+
+**Versionado `MAYOR.MENOR.ARREGLO`** (desde la 3.15.1, que era la v46). Lo decide Claude, no Edu: partir de la
+versión de `main`, subir un solo número por pull request (aunque lleve varias cosas, manda la mayor) y poner los
+de la derecha a 0:
+- **ARREGLO** (3.15.1 → 3.15.2): corregir algo, ajustes visuales, textos, cambiar cómo se comporta algo que ya
+  existía (v17 marco por dentro, v26 sin la línea gris, v28 abrir en Chrome, v41 quitar un botón).
+- **MENOR** (3.15.2 → 3.16.0): algo nuevo que se ve y antes no estaba: una pantalla, una pestaña, un botón, una
+  función (v19 premio al marcar, v20 Repasos, v24 apertura, v39 escritorio, v44 elegir extra).
+- **MAYOR** (3.16.0 → 4.0.0): un rediseño de toda la app o un cambio que altera el significado de los datos ya
+  guardados (v2 rediseño, v12 niveles nuevos). Añadir tablas o columnas sin tocar lo que hay es MENOR.
+En la pull request, una línea «Versión X.Y.Z (tipo: motivo)» y una fila nueva arriba en `VERSIONES.md`.
+Si la app abierta ve en `/api/state` una versión mayor que la suya (`newer()`: número a número, no como texto), sale el aviso flotante «Hay una
 versión nueva · Actualizar» (5 s, deslizable) y además «· ● Actualizar» en verde junto a la versión, abajo,
 que se queda hasta actualizar. Si no se actualiza, al abrir la app se pone al día sola.
 

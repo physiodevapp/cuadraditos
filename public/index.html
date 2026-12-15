@@ -497,8 +497,11 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){retu
 let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('cd.rep')};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
-// Versión de la app: igual que CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='46';
+// Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
+// CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
+const VERSION='3.15.1';
+// ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
+function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
 let sel=today(),toastFn=null,toastT=null,loaded=S.goals.length>0;
 // Repasos (v20): pestaña especial «rep» (solo para quien la tiene en el servidor). Se pinta con la misma
@@ -553,7 +556,7 @@ async function load(){
 // Si no se pulsa, la app se pone al día sola la próxima vez que se abra.
 let updAsked=false;
 function checkVersion(v){
-  const nueva=!!(v&&+v>+VERSION);$('upd').hidden=!nueva;
+  const nueva=!!(v&&newer(v,VERSION));$('upd').hidden=!nueva;
   if(!nueva||updAsked||$('toast').classList.contains('on'))return;
   updAsked=true;showToast('Hay una versión nueva',()=>location.reload(),'Actualizar');
 }
