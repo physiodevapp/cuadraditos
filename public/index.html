@@ -352,6 +352,10 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .seg.grp b{font-size:18px;font-weight:700}
 .seg.grp small{font-size:12px;font-weight:600}
 .plist.grpl{min-height:0;margin-top:14px}
+/* 3.15.2: en la hoja del proyecto, igual que en «Lo que viene»: título fijo arriba, los puntos de hoy se desplazan en su
+   recuadro y la leyenda, «Próximos días», los recuentos y el botón quedan fijos abajo */
+.plist.tdy{min-height:0;margin-top:14px}
+.pbot.tdy{padding-top:0;margin-top:0}
 .pbot{flex:none;margin-top:auto;padding-top:14px}
 .pt em.lt{color:var(--warn)}
 .pd em.lt{color:var(--warn)}
@@ -499,7 +503,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.15.1';
+const VERSION='3.15.2';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -980,7 +984,7 @@ function backLabel(){
 }
 function goBack(){
   if(SH.kind==='rep'&&SH.leg){SH.leg=false;step(-1);return true}
-  if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;step(-1);const l=SH.list&&document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0;return true}
+  if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;step(-1);const l=document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0;return true}
   if(SH.kind==='rep'&&SH.list){SH.list=false;step(-1);return true}
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
   if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
@@ -1008,7 +1012,8 @@ function closeSheet(){
 function renderSheet(){
   $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?repSetHTML():SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.view==='planb'?planBHTML():SH.confirm?confirmHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
-  $('shb').classList.toggle('cols',SH.kind==='push'||lv);
+  const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg;
+  $('shb').classList.toggle('cols',SH.kind==='push'||lv||hoy);
   $('sheet').classList.toggle('tall',!!L&&GRP.some(([g])=>L[g].length>5));
   const bk=canBack();$('sheet').classList.toggle('bk',bk);
   if(bk){const l=backLabel();$('shbkl').textContent=l;$('shbk').setAttribute('aria-label','Volver a '+l)}
@@ -1173,10 +1178,10 @@ function repHTML(){
   };
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
-  return `<h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>
-${p.items.length?`<div class="ptl">${p.items.map(it).join('')}</div><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
+  return `<div class="pfix"><h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p></div>
+${p.items.length?`<div class="plist tdy">${p.items.map(it).join('')}</div><div class="pbot tdy"><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<div class="pbot tdy"><p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
-<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>${cntTxt(p)}</span>${CHEV}</button>${go}`;
+<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>${cntTxt(p)}</span>${CHEV}</button>${go}</div>`;
 }
 // Recuentos con los mismos nombres y orden que los grupos de «Lo que viene» (solo los que tienen algo)
 function cntTxt(p){
@@ -1464,7 +1469,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){if(goal()?.rep){repDay(b.dataset.k);return}sel=b.dataset.k;render();return}
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});loadList(b.dataset.rp);return}
-  if(b.dataset.pt&&SH.kind==='rep'){if(SH.list)SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
+  if(b.dataset.pt&&SH.kind==='rep'){SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
   if(b.dataset.pk&&SH.kind==='rep'){togglePick(b.dataset.pk);return}
   if(b.dataset.lg&&SH.kind==='rep'){if(SH.lg!==b.dataset.lg){SH.lg=b.dataset.lg;renderSheet();afterSheet()}return}
   if(b.dataset.st){
