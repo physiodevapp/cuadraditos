@@ -13,6 +13,7 @@ const ORDER = Object.keys(NAMES);
 const nameOf = (p) => NAMES[p] || [p.charAt(0).toUpperCase() + p.slice(1), p.charAt(0).toUpperCase() + p.slice(1)];
 const byOrder = (a, b) => ((ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
 
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PROJECT_URL = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
 
 // Ajustes con sus valores por defecto. hora_aviso '' = sin aviso.
@@ -30,6 +31,9 @@ export async function readAjustes(env) {
     // Enlace al proyecto de Claude de cada uno (url_<proyecto>); solo direcciones de proyectos de claude.ai
     urls: Object.fromEntries(rows.filter((r) => r.clave.startsWith('url_') && PROJECT_URL.test(r.valor || ''))
       .map((r) => [r.clave.slice(4), r.valor])),
+    // Fecha límite opcional de cada proyecto (limite_<proyecto>, AAAA-MM-DD); vacía o sin fila = sin fecha
+    limites: Object.fromEntries(rows.filter((r) => r.clave.startsWith('limite_') && DATE_RE.test(r.valor || ''))
+      .map((r) => [r.clave.slice(7), r.valor])),
   };
 }
 export async function setAjuste(env, clave, valor) {
@@ -95,6 +99,9 @@ export function avisoText(c, max) {
   return [hoy.length ? 'Hoy: ' + hoy.join(', ') : 'Hoy no toca nada', ...late].join(' · ');
 }
 
+// Hasta cuántos días se mira adelante para saber cuándo entra la última alta
+const HORIZONTE = 366;
+
 // Estado para la app (solo el dueño): cuadrícula, hoy por proyecto, previsión y ajustes.
 // Si la agenda de hoy no está generada (el cron no pasó), se genera aquí.
 export async function repState(env, today, aj) {
@@ -132,13 +139,26 @@ export async function repState(env, today, aj) {
      WHERE r.fecha = ?1 AND NOT EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = ?1 AND a.punto_id = r.punto_id)`, today);
   const counts = await q(
     `SELECT proyecto, SUM(activo = 1) AS activos, SUM(activo = 0) AS retirados,
-       SUM(activo = 1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS nuevos
+       SUM(activo = 1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS nuevos,
+       SUM(activo = 1 AND caja >= 4 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS fijos,
+       SUM(CASE WHEN activo = 0 THEN 7 WHEN EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) THEN MIN(MAX(caja, 1), 6) ELSE 0 END) AS pasos
      FROM puntos p GROUP BY proyecto`);
   const due = await q(
     `SELECT proyecto, proximo, COUNT(*) AS n FROM puntos p
      WHERE activo = 1 AND proximo <= ?1 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)
-     GROUP BY proyecto, proximo`, addDays(today, 7));
+     GROUP BY proyecto, proximo`, addDays(today, HORIZONTE));
   const { late } = await todayCounts(env, today);
+  // Ritmo: puntos empezados (su primer repaso, extras incluidos) por día con algo previsto o hecho, en los
+  // 14 días anteriores a hoy más hoy si ya se ha repasado algo. Los días sin nada previsto no cuentan.
+  // `antes`: lo mismo una semana atrás, para la flecha (¿vas más rápido o más despacio que hace 7 días?).
+  const desde = addDays(today, -21);
+  const firsts = await q(
+    `SELECT proyecto, f, COUNT(*) AS n FROM (SELECT p.proyecto, MIN(r.fecha) AS f FROM repasos r JOIN puntos p ON p.id = r.punto_id GROUP BY r.punto_id)
+     WHERE f >= ?1 GROUP BY proyecto, f`, desde);
+  const prevD = await q(
+    `SELECT p.proyecto, a.fecha, COUNT(*) AS n FROM agenda a JOIN puntos p ON p.id = a.punto_id WHERE a.fecha >= ?1 GROUP BY p.proyecto, a.fecha`, desde);
+  const hoyHecho = new Set((await q(
+    'SELECT DISTINCT p.proyecto FROM repasos r JOIN puntos p ON p.id = r.punto_id WHERE r.fecha = ?1', today)).map((r) => r.proyecto));
 
   const projects = counts.map((c) => c.proyecto).sort(byOrder).map((p) => {
     const c = counts.find((x) => x.proyecto === p);
@@ -149,16 +169,39 @@ export async function repState(env, today, aj) {
     let carry = due.filter((x) => x.proyecto === p && x.proximo <= today).reduce((s, x) => s + x.n, 0);
     // Las altas de hoy aún sin hacer se harán hoy: no cuentan para los próximos días
     let nuevos = Math.max(0, (c.nuevos || 0) - items.filter((x) => x.proyecto === p && x.nuevo).length);
+    // La misma cuenta sigue después de la semana, hasta que entra la última alta (`ultimaAlta`: el día de su
+    // primer repaso; hoy si las que quedan están en la agenda de hoy; null si no hay altas o no entran en un año).
+    // Solo cuenta los repasos ya fechados, no los que traerán las altas nuevas: es la fecha más temprana posible.
+    let ultimaAlta = c.nuevos && !nuevos ? today : null;
     const next = [];
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= HORIZONTE && (i <= 7 || nuevos > 0); i++) {
       const k = addDays(today, i);
       carry += due.filter((x) => x.proyecto === p && x.proximo === k).reduce((s, x) => s + x.n, 0);
       const n = Math.min(aj.max, carry); carry -= n;
       const alt = Math.min(aj.altas, aj.max - n, nuevos); nuevos -= alt;
-      next.push(n + alt);
+      if (alt && !nuevos) ultimaAlta = k;
+      if (i <= 7) next.push(n + alt);
     }
+    // Avance: hechos / posibles; cada punto da 7 pasos (cajas 1 a 6 y retirado), un alta 0
+    const total = (c.activos || 0) + (c.retirados || 0);
+    const empezados = (k) => firsts.find((x) => x.proyecto === p && x.f === k)?.n || 0;
+    const activo = (k) => !!prevD.find((x) => x.proyecto === p && x.fecha === k) || empezados(k) > 0;
+    // Ritmo de los 14 días que acaban en `fin` (y hoy, si cuenta); null con menos de 3 días con algo previsto
+    const pace = (fin, conHoy) => {
+      let n = 0, d = 0;
+      for (let i = 0; i < 14; i++) { const k = addDays(fin, -i); if (activo(k)) { n += empezados(k); d++; } }
+      if (conHoy) { n += empezados(today); d++; }
+      return d >= 3 ? n / d : null;
+    };
+    const conHoy = hoyHecho.has(p);
+    // Serie para las barritas: 14 días y hoy; null = sin nada previsto ese día (o hoy, si aún no se ha repasado)
+    const serie = [];
+    for (let i = 14; i >= 1; i--) { const k = addDays(today, -i); serie.push(activo(k) ? empezados(k) : null); }
+    serie.push(conHoy ? empezados(today) : null);
+    const ritmo = { hoy: pace(addDays(today, -1), conHoy), antes: pace(addDays(today, -8), false), serie };
     return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], url: aj.urls?.[p] || null, items: its, late: late[p] || 0, next,
-      activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0 };
+      activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0,
+      fijos: c.fijos || 0, avance: total ? (c.pasos || 0) / (7 * total) : 0, ultimaAlta, ritmo, limite: aj.limites?.[p] || null };
   });
   return {
     since: first || today, days, free, detail: D, projects,

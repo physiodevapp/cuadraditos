@@ -314,6 +314,36 @@ a.wide svg{width:18px;height:18px}
 button.cnt{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:8px 0 4px;padding:8px 2px;background:transparent;border:0;border-radius:10px;color:var(--mute);font-size:14px;text-align:left}
 button.cnt .lt{color:var(--warn)}
 button.cnt .chev{flex:none;width:20px;height:20px}
+/* 3.16.0: «Avance» del proyecto en lugar de la línea de recuentos: barra por tramos (altas, aprendiendo, consolidados),
+   leyenda en una línea y cuándo entra la última alta. Toda ella abre «Lo que viene». */
+.prog .ph{display:flex;align-items:center;justify-content:space-between;color:var(--ink);font-size:15px}
+.prog .ph b{font-weight:600}.prog .ph span{display:flex;align-items:center;gap:6px}
+.prog .ph em{font-style:normal;color:var(--acc);font-weight:600;font-size:17px}
+.prog .chev{flex:none;width:20px;height:20px;color:var(--mute)}
+.prog .bar{display:flex;gap:2px;height:10px;margin:10px 0 8px;border-radius:5px;overflow:hidden;background:var(--l0)}
+.prog .bar i{display:block;height:100%}
+.prog .lg{display:flex;flex-wrap:wrap;gap:4px 10px}.prog .lg span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.prog .lg i{flex:none;width:10px;height:10px;border-radius:3px}
+.prog .fc b{color:var(--ink);font-weight:600}.prog .lt{color:var(--warn)}.prog .up,.rdl.up{color:var(--acc)}
+/* La barra y la leyenda abren «Lo que viene»; la línea del ritmo, «Tu ritmo» */
+.prog{margin:8px 0 4px}
+.prog button{display:block;width:100%;min-height:44px;padding:8px 2px;background:transparent;border:0;border-radius:10px;color:var(--mute);font-size:13px;text-align:left}
+.prog button.fc{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:-4px}
+.prog .fc>span{min-width:0}
+/* «Tu ritmo» (3.16.0): fecha estimada a tu ritmo real (o el margen, si hay fecha límite), barritas de 14 días y hoy */
+.rbig{font-size:38px;line-height:1.05;font-weight:700;letter-spacing:-.02em;margin:18px 0 6px}
+.rsub{margin:0;color:var(--mute)}.rsub b{color:var(--ink);font-weight:600}
+.rdl{margin:6px 0 0;color:var(--mute);font-size:14px;font-weight:600}
+.rbars{display:flex;align-items:flex-end;gap:4px;height:64px;margin:22px 0 6px}
+.rbars i{flex:1;min-height:4px;border-radius:3px;background:var(--l3)}
+.rbars i.z{background:var(--l0)}.rbars i.nb{background:transparent;border:1px dashed var(--line)}
+.rbars i.hy.z{background:transparent;border:1px dashed var(--line)}
+.rbl{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+.rnum{margin:12px 0 0;font-weight:600}
+.rnum span{color:var(--mute);font-weight:400}
+.swrow.lim{margin-top:18px;border-top:1px solid var(--line);border-radius:0;padding-top:10px}
+.lnk{display:block;margin:6px auto 10px;min-height:44px;border:0;background:transparent;color:var(--mute);font-weight:600}
+.wheel.dm{width:150px}
 .pt.ni{grid-template-columns:minmax(0,1fr) auto}
 /* «Lo que viene»: pestañas fijas arriba (un grupo cada vez), la lista se desplaza en su recuadro y el botón queda abajo.
    Con un grupo largo, la hoja ocupa todo el alto para que cambiar de pestaña no la haga saltar. */
@@ -503,7 +533,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.15.2';
+const VERSION='3.16.0';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -545,6 +575,7 @@ async function load(){
     for(const g of j.goals)if(g.id in was&&was[g.id]!==!!g.habit_since)msgs.push(g.habit_since?`«${g.name}» ya es un hábito`:`«${g.name}» vuelve a ser objetivo`);
     if(j.earned)msgs.push('Has ganado un hueco nuevo');
     S.goals=j.goals;S.plan=j.plan;S.rep=j.repasos||null;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
+    const em=etaMsg();if(em)msgs.push(em);
     if(msgs.length)showToast(msgs.join(' · '));
     checkVersion(j.version);
     $('sync').textContent='Sincronizado · v'+VERSION;
@@ -975,14 +1006,16 @@ function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offset
 function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 // ¿Hay adónde volver? (las mismas condiciones que goBack)
 function canBack(){
-  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list)||SH.kind==='goal'&&(SH.view==='planb'||SH.confirm)||SH.kind==='other'&&!!byId(SH.goalId);
+  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='goal'&&(SH.view==='planb'||SH.confirm)||SH.kind==='other'&&!!byId(SH.goalId);
 }
 // Adónde se vuelve, para la fila «←» del panel de escritorio
 function backLabel(){
-  if(SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);return SH.list&&SH.pt!=null?'Lo que viene':p?p.name:'Atrás'}
+  if(SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);return SH.lim?'Tu ritmo':SH.list&&SH.pt!=null?'Lo que viene':p?p.name:'Atrás'}
   return byId(SH.goalId)?.name||'Atrás';
 }
 function goBack(){
+  if(SH.kind==='rep'&&SH.lim){SH.lim=false;step(-1);return true}
+  if(SH.kind==='rep'&&SH.rit){SH.rit=false;step(-1);return true}
   if(SH.kind==='rep'&&SH.leg){SH.leg=false;step(-1);return true}
   if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;step(-1);const l=document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0;return true}
   if(SH.kind==='rep'&&SH.list){SH.list=false;step(-1);return true}
@@ -1012,7 +1045,7 @@ function closeSheet(){
 function renderSheet(){
   $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?repSetHTML():SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.view==='planb'?planBHTML():SH.confirm?confirmHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
-  const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg;
+  const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg&&!SH.rit;
   $('shb').classList.toggle('cols',SH.kind==='push'||lv||hoy);
   $('sheet').classList.toggle('tall',!!L&&GRP.some(([g])=>L[g].length>5));
   const bk=canBack();$('sheet').classList.toggle('bk',bk);
@@ -1021,6 +1054,7 @@ function renderSheet(){
 function afterSheet(first){
   const sh=$('sheet');
   if(((SH.kind==='goal'&&!SH.confirm&&!SH.view)||SH.kind==='repset')&&SH.on)placeWheels();
+  if(SH.kind==='rep'&&SH.lim)placeDateWheels();
   remHint();fitSheet();
   if(first){if(SH.kind==='goal'&&!SH.goalId)$('gname').focus({preventScroll:true});else sh.focus({preventScroll:true})}
 }
@@ -1165,6 +1199,8 @@ function repHTML(){
   if(!p)return '<h2 id="shTitle">Sin datos</h2><p class="sub">Vuelve a abrir la app para ponerla al día.</p>';
   const go=goBtn(p);
   if(SH.leg)return repLegHTML();
+  if(SH.lim)return limHTML(p);
+  if(SH.rit)return ritHTML(p);
   if(SH.list){
     const L=LISTS[p.id],lp=SH.pt!=null&&L&&['late','altas','prox','ret'].flatMap(g=>L[g].map(x=>({...x,g}))).find(x=>x.id===SH.pt);
     return lp?listPtHTML(p,lp,go):listHTML(p,go);
@@ -1181,13 +1217,140 @@ function repHTML(){
   return `<div class="pfix"><h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p></div>
 ${p.items.length?`<div class="plist tdy">${p.items.map(it).join('')}</div><div class="pbot tdy"><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<div class="pbot tdy"><p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
-<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>${cntTxt(p)}</span>${CHEV}</button>${go}</div>`;
+${progHTML(p)}${go}</div>`;
 }
-// Recuentos con los mismos nombres y orden que los grupos de «Lo que viene» (solo los que tienen algo)
-function cntTxt(p){
-  const prog=Math.max(0,p.activos-p.nuevos-p.late);
-  const t=[p.late?late(p.late):'',p.nuevos?`${p.nuevos} ${p.nuevos===1?'alta':'altas'}`:'',prog?`${prog} ${prog===1?'programado':'programados'}`:'',p.retirados?`${p.retirados} ${p.retirados===1?'retirado':'retirados'}`:''].filter(Boolean);
-  return t.length?t.join(' · '):'Sin puntos todavía';
+// «Avance» del proyecto: cuánto se ha subido de caja (`avance`, del Worker) y la barra por tramos (altas sin empezar,
+// aprendiendo en cajas 1–3, consolidados en 4–6 o retirados), que abren «Lo que viene»; debajo, la línea del ritmo
+// (cuándo estará todo empezado a tu ritmo, o el margen si hay fecha límite), que abre «Tu ritmo».
+function progHTML(p){
+  const fijos=(p.fijos||0)+p.retirados,apr=Math.max(0,p.activos-p.nuevos-(p.fijos||0));
+  if(!p.activos&&!p.retirados)return `<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>Sin puntos todavía</span>${CHEV}</button>`;
+  const a=(p.avance||0)*100,pc=a>0&&a<1?'<1':a<100&&a>99?'99':Math.round(a);
+  const seg=[[p.nuevos,'l0',p.nuevos===1?'alta':'altas'],[apr,'l2','aprendiendo'],[fijos,'l4',fijos===1?'consolidado':'consolidados']];
+  const fc=[p.late?late(p.late):'',ritLine(p)].filter(Boolean).join(' · ');
+  return `<div class="prog"><button type="button" data-x="repList" aria-label="Avance ${pc} %. Ver todos los puntos"><span class="ph"><b>Avance</b><span><em>${pc} %</em>${CHEV}</span></span>
+<span class="bar" aria-hidden="true">${seg.filter(x=>x[0]).map(([n,c])=>`<i class="${c==='l0'?'':c}" style="flex:${n}"></i>`).join('')}</span>
+<span class="lg">${seg.map(([n,c,t])=>`<span><i class="${c}"></i>${n} ${t}</span>`).join('')}</span></button>
+<button type="button" class="fc" data-x="repRit" aria-label="Tu ritmo"><span>${fc||'Tu ritmo'}</span>${CHEV}</button></div>`;
+}
+// ---------- Ritmo ----------
+// Cuándo estará todo empezado (el primer repaso del último punto sin empezar). A tu ritmo real (`ritmo.hoy`: empezados
+// por día con algo previsto, últimos 14 días y hoy si ya has repasado); con pocos días medidos, lo que dice la agenda
+// (`ultimaAlta`, si haces lo previsto). `delta`: días que se adelanta (+) o se retrasa (−) frente al ritmo de hace una semana.
+const addK=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const nd=(n,s='día',pl='días')=>`${n} ${n===1?s:pl}`;
+const dShort=k=>{const n=daysTo(k),d=parse(k);return n===0?'hoy':n===1?'mañana':`${d.getDate()} ${MES[d.getMonth()]}${n>300?' '+d.getFullYear():''}`};
+const rateTxt=r=>(Math.round(r*10)/10).toString().replace('.',',');
+const CONSOL=14; // días que se dejan antes de la fecha límite para consolidar lo último
+function eta(p){
+  const rest=p.nuevos;
+  if(!rest)return {done:true};
+  const r=p.ritmo?.hoy,a=p.ritmo?.antes;
+  if(r===0)return {stalled:true};
+  if(r>0){const d=Math.ceil(rest/r);return {k:addK(today(),d),d,rate:r,delta:a>0?Math.ceil(rest/a)-d:null}}
+  if(p.ultimaAlta)return {k:p.ultimaAlta,d:daysTo(p.ultimaAlta),rate:S.rep?.ajustes?.altas||0,plan:true};
+  return null;
+}
+// Con fecha límite: margen hasta 2 semanas antes de ella y, si no llegas, cuántos extra al día harían falta
+function margin(p,e){
+  if(!p.limite||!e||e.done)return null;
+  const avail=daysTo(addK(p.limite,-CONSOL));
+  if(e.stalled||!e.k)return {m:-Infinity,avail,extra:avail>0?Math.ceil(p.nuevos/avail):null};
+  const m=avail-e.d;
+  return {m,avail,extra:m<0&&avail>0?Math.max(1,Math.ceil(p.nuevos/avail-e.rate)):null};
+}
+const mTxt=g=>g.m>=3?`${nd(g.m,'día de margen','días de margen')}`:g.m>=0?'Vas justo':g.avail>0&&g.m>-Infinity?`Te ${-g.m===1?'falta':'faltan'} ${nd(-g.m)}`:g.avail>0?'Aún no llegas':'Sin tiempo para consolidar';
+const deltaTxt=(e,long)=>!e||e.delta==null||e.plan?'':e.delta>0?`<span class="up">↑ ${nd(e.delta)}${long?' antes que hace una semana':''}</span>`:e.delta<0?`↓ ${nd(-e.delta)}${long?' más tarde que hace una semana':''}`:long?'Igual que hace una semana':'';
+// La línea del bloque «Avance»
+function ritLine(p){
+  const e=eta(p);if(!e)return '';
+  if(e.done)return 'Todo empezado';
+  const g=margin(p,e);
+  if(g)return `<b>${mTxt(g)}</b>${g.extra?` · ${g.extra} extra al día y llegas`:g.m>=0?(deltaTxt(e)?' · '+deltaTxt(e):''):''}`;
+  if(e.stalled)return 'Sin empezar ninguno en 2 semanas';
+  return `Todo empezado ${daysTo(e.k)<2?'':'hacia el '}<b>${dShort(e.k)}</b>${e.plan?` · ${e.rate} al día`:deltaTxt(e)?' · '+deltaTxt(e):''}`;
+}
+// «Tu ritmo» (tocar la línea del ritmo): la fecha en grande, cómo va frente a hace una semana, las barritas y la fecha límite
+function ritHTML(p){
+  const e=eta(p)||{},g=margin(p,e),r=p.ritmo,se=r?.serie||[];
+  let big,sub;
+  if(e.done){big='Todo empezado';sub='No quedan puntos por dar de alta.'}
+  else if(g){const tope=addK(p.limite,-CONSOL);big=mTxt(g);sub=(e.k?`Todo empezado hacia el <b>${dShort(e.k)}</b>`:'A este ritmo no se empieza todo')+(daysTo(tope)>0?`; para consolidar, mejor el <b>${dShort(tope)}</b>.`:'.')}
+  else if(e.stalled){big='En pausa';sub='Ningún punto empezado en las últimas 2 semanas.'}
+  else if(e.k){big=dShort(e.k);big=big.charAt(0).toUpperCase()+big.slice(1);sub=e.plan?'Todo empezado, si haces lo previsto cada día':'Todo empezado, a tu ritmo'}
+  else{big='—';sub='Aún no hay datos.'}
+  const mx=Math.max(1,...se.filter(x=>x!=null));
+  const bars=se.map((n,i)=>{const hoy=i===se.length-1;
+    if(n==null)return `<i class="${hoy?'hy z':'nb'}"></i>`;
+    return `<i class="${hoy?'hy':''}${n?'':' z'}" style="height:${n?Math.max(8,n/mx*100):6}%"></i>`}).join('');
+  const dl=deltaTxt(e,true);
+  const lim=p.limite?(d=>`${DIA[d.getDay()]} ${d.getDate()} de ${MESL[d.getMonth()]}`)(parse(p.limite)):'';
+  return `<h2 id="shTitle">${esc(p.name)} · ritmo</h2>
+<div class="rbig">${big}</div><p class="rsub">${sub}</p>${g?.extra?`<p class="rdl up">Con ${g.extra} extra al día, llegas</p>`:dl?`<p class="rdl${e.delta>0?' up':''}">${dl}</p>`:''}
+<div class="rbars" aria-hidden="true">${bars}</div><div class="rbl"><span>hace 2 semanas</span><span>hoy</span></div>
+<p class="rnum">${r?.hoy!=null?`${rateTxt(r.hoy)} al día`:`${S.rep?.ajustes?.altas||0} al día <span>(lo previsto)</span>`} <span>· ${nd(p.nuevos,'por empezar','por empezar')}</span></p>
+<button type="button" class="swrow lim" data-x="repLim"><span>Fecha límite<small>${lim?esc(lim):'Opcional'}</small></span>${CHEV}</button>`;
+}
+// Fecha límite (desde «Tu ritmo»): atajos de 1, 2 y 3 meses y ruedas de día y mes; el año es el de la próxima vez
+// que llega esa fecha. Cancelar vuelve a «Tu ritmo»; Guardar también, con la fecha ya puesta.
+const MESL=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+const ymd=(y,m,d)=>key(new Date(y,m,Math.min(d,dim(y,m))));
+const plusM=n=>{const t=parse(today()),m=t.getMonth()+n;return ymd(t.getFullYear()+Math.floor(m/12),m%12,t.getDate())};
+function nextDate(d,m){const y=parse(today()).getFullYear();const k=ymd(y,m,d);return k>today()?k:ymd(y+1,m,d)}
+function ldTxt(k){
+  const d=parse(k),n=daysTo(k),w=n<14?nd(n):n<60?`${Math.round(n/7)} semanas`:`${Math.round(n/30.4)} meses`;
+  return `${DIA[d.getDay()]} ${d.getDate()} de ${MESL[d.getMonth()]} de ${d.getFullYear()} · dentro de ${w}`;
+}
+function limHTML(p){
+  let dw='',mw='';
+  for(let i=1;i<=31;i++)dw+=`<div data-i="${i-1}">${i}</div>`;
+  MESL.forEach((m,i)=>{mw+=`<div data-i="${i}">${m.slice(0,3)}</div>`});
+  return `<h2 id="shTitle">Fecha límite</h2><p class="sub">Opcional. Sin ella, solo ves tu ritmo.</p>
+<div class="seg" role="radiogroup" aria-label="Atajos" style="margin-top:16px">${[1,2,3].map(n=>`<button type="button" role="radio" data-lm="${n}" aria-checked="${SH.ld===plusM(n)}">${n===1?'En 1 mes':n+' meses'}</button>`).join('')}</div>
+<div class="wheels" style="margin-top:14px"><div class="band"></div><div class="wheel" id="wd" tabindex="0" role="spinbutton" aria-label="Día">${dw}</div><div class="wheel dm" id="wmo" tabindex="0" role="spinbutton" aria-label="Mes">${mw}</div></div>
+<p class="hint" id="ldTxt" aria-live="polite">${ldTxt(SH.ld)}</p>
+${p.limite?'<button type="button" class="lnk" data-x="limDel">Quitar fecha</button>':''}
+<div class="two"${p.limite?'':' style="margin-top:18px"'}><button type="button" data-x="limCancel">Cancelar</button><button class="ok" type="button" data-x="limSave">Guardar</button></div>`;
+}
+function placeDateWheels(){
+  const d=parse(SH.ld),wd=$('wd'),wm=$('wmo');if(!wd)return;
+  wd.scrollTop=(d.getDate()-1)*IH;wm.scrollTop=d.getMonth()*IH;markDate();
+}
+function markDate(){
+  const wd=$('wd'),wm=$('wmo'),i=wIdx(wd),j=wIdx(wm);
+  [...wd.children].forEach((c,x)=>c.classList.toggle('on',x===i));[...wm.children].forEach((c,x)=>c.classList.toggle('on',x===j));
+  wd.setAttribute('aria-valuetext',String(i+1));wm.setAttribute('aria-valuetext',MESL[j]);
+}
+function onDateScroll(){
+  const wd=$('wd'),wm=$('wmo');if(!wd||!SH.lim)return;
+  markDate();
+  const k=nextDate(wIdx(wd)+1,wIdx(wm));
+  if(k!==SH.ld){SH.ld=k;$('ldTxt').textContent=ldTxt(k);document.querySelectorAll('[data-lm]').forEach(b=>b.setAttribute('aria-checked',SH.ld===plusM(+b.dataset.lm)))}
+}
+async function saveLim(fecha){
+  const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);if(!p)return;
+  if(fecha===p.limite){SH.lim=false;step(-1);return}
+  try{
+    await api('PATCH','/api/repasos',{limite:{p:p.id,fecha}});
+    p.limite=fecha;cache();
+    if(SH.kind==='rep'&&SH.p===p.id&&SH.lim){SH.lim=false;step(-1)}
+    showToast(fecha?`Fecha límite: ${dShort(fecha)}`:'Fecha límite quitada');
+  }catch(e){showToast('No se ha guardado: '+e.message)}
+}
+// Al abrir la app: si la fecha estimada (a tu ritmo) se ha adelantado desde la última vez, un aviso; como mucho uno al día
+// por proyecto. Retrasarse no avisa.
+function etaMsg(){
+  const seen=store.get('cd.eta')||{},T=today(),out={},msgs=[];
+  for(const p of S.rep?.projects||[]){
+    const e=eta(p),o=seen[p.id];
+    if(!e||!e.k||e.plan){if(o)out[p.id]=o;continue}
+    let t=o?.t||null;
+    if(o&&e.k<o.k&&t!==T){const n=daysTo(o.k)-daysTo(e.k);msgs.push(`${p.short||p.name}: lo adelantas ${nd(n)}`);t=T}
+    out[p.id]={k:e.k,t};
+  }
+  store.set('cd.eta',out);
+  return msgs.length?msgs.join(' · ')+' · ¡bien!':'';
 }
 // «¿Qué significa cada cosa?» (tocar «Fallo ■■■ Acierto ⓘ»). Volver regresa al proyecto.
 function repLegHTML(){
@@ -1196,7 +1359,8 @@ function repLegHTML(){
   return `<h2 id="shTitle">¿Qué significa cada cosa?</h2><p class="sub">Lo apunta Claude al repasar en el proyecto.</p>
 <div class="lvl">${row('<i class="l0"></i>','Pendiente','Toca hoy y aún no lo has repasado.')}${row('<i class="l3"></i>','Acierto','Sube de caja: vuelve más tarde.')}${row('<i class="l2"></i>','Pista','Se queda en su caja.')}${row('<i class="l1"></i>','Fallo','Vuelve a la caja 1: mañana otra vez.')}</div>
 <div class="lvl">${row('<i class="st star">★</i>','Clave','Necesita 2 aciertos seguidos para subir.')}${row(`<i class="bx" aria-hidden="true">${bars}</i>`,'Caja 1 a 6','Cada día, 3 días, semana, 2 semanas, mes, 2 meses. Un acierto en la 6 lo retira.')}${row('<i class="tx">+1</i>','Extra','Repasado fuera de lo de hoy. Suma al día; solo un fallo lo cambia de caja.')}</div>
-<p class="note">Por dar de alta: puntos sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.</p>`;
+<p class="note">Por dar de alta: puntos sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.</p>
+<p class="note">Avance: cuánto han subido de caja todos los puntos. Consolidado: caja 4 o más, o retirado. Todo empezado: cuándo entra el último sin empezar, a tu ritmo; no cuándo estará todo sabido.</p>`;
 }
 // Detalle de un punto (tocar su fila): nombre completo, caja, ★ y cómo va hoy. Volver regresa a la lista.
 function repPtHTML(p,x,go){
@@ -1350,7 +1514,8 @@ let wheelRaf=0;
 function onWheelScroll(){
   if(wheelRaf)return;
   wheelRaf=requestAnimationFrame(()=>{
-    wheelRaf=0;const wh=$('wh'),wm=$('wm');if(!wh||!SH.on)return;
+    wheelRaf=0;if($('wd')){onDateScroll();return}
+    const wh=$('wh'),wm=$('wm');if(!wh||!SH.on)return;
     const h=wIdx(wh),mi=wIdx(wm);markWheel(wh,h,1);markWheel(wm,mi,5);
     const v=p2(h)+':'+p2(mi*5);
     // Una hora antigua que no sea múltiplo de 5 se respeta mientras no se toquen las ruedas
@@ -1471,6 +1636,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});loadList(b.dataset.rp);return}
   if(b.dataset.pt&&SH.kind==='rep'){SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
   if(b.dataset.pk&&SH.kind==='rep'){togglePick(b.dataset.pk);return}
+  if(b.dataset.lm&&SH.kind==='rep'&&SH.lim){SH.ld=plusM(+b.dataset.lm);$('ldTxt').textContent=ldTxt(SH.ld);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));placeDateWheels();return}
   if(b.dataset.lg&&SH.kind==='rep'){if(SH.lg!==b.dataset.lg){SH.lg=b.dataset.lg;renderSheet();afterSheet()}return}
   if(b.dataset.st){
     const k=b.dataset.st,[lo,hi]=LIM[k];SH[k]=Math.max(lo,Math.min(hi,SH[k]+ +b.dataset.d));
@@ -1521,6 +1687,11 @@ document.addEventListener('click',e=>{
   else if(x==='askDel'){SH.name=$('gname').value;SH.confirm=true;step(1)}
   else if(x==='noDel'){SH.confirm=false;step(-1)}
   else if(x==='repLeg'&&SH.kind==='rep'){SH.leg=true;step(1)}
+  else if(x==='repRit'&&SH.kind==='rep'){SH.rit=true;step(1)}
+  else if(x==='repLim'&&SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);SH.ld=p?.limite&&p.limite>today()?p.limite:plusM(2);SH.lim=true;step(1)}
+  else if(x==='limCancel'&&SH.kind==='rep')goBack();
+  else if(x==='limSave'&&SH.kind==='rep')saveLim(SH.ld);
+  else if(x==='limDel'&&SH.kind==='rep')saveLim(null);
   else if(x==='repList'&&SH.kind==='rep'&&!SH.wait){
     // Con la lista ya en memoria, entra al momento (y se refresca detrás). Si no, espera a que llegue (como mucho 0,6 s).
     const p=SH.p,show=()=>{if(SH.kind==='rep'&&SH.p===p&&!SH.list){SH.wait=false;SH.list=true;SH.pt=null;SH.lg=null;step(1)}};
