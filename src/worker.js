@@ -4,7 +4,7 @@
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText } from './ai.js';
-import { readAjustes, setAjuste, repState, repCron, repLista } from './repasos.js';
+import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE } from './repasos.js';
 
 const APP_VERSION = '3.16.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -150,6 +150,12 @@ async function api(req, env, url, owner) {
     if ('hora' in b && b.hora !== null && b.hora !== '' && !HM_RE.test(b.hora)) return fail('Hora no válida');
     if ('max' in b && !int(b.max, 1, 9)) return fail('Máximo no válido');
     if ('altas' in b && !int(b.altas, 0, 9)) return fail('Altas no válidas');
+    // Fecha límite de un proyecto: { p, fecha } (AAAA-MM-DD, posterior a hoy) o fecha null para quitarla
+    if ('limite' in b) {
+      const l = b.limite || {};
+      if (!/^[a-z0-9_-]{1,40}$/.test(l.p || '')) return fail('Proyecto no válido');
+      if (l.fecha !== null && !(typeof l.fecha === 'string' && DATE_RE.test(l.fecha) && new Date(l.fecha + 'T12:00:00Z').toISOString().slice(0, 10) === l.fecha && l.fecha > madridNow().date)) return fail('Fecha no válida');
+    }
     if ('hora' in b) {
       await setAjuste(env, 'hora_aviso', b.hora || '');
       // Si la hora nueva ya ha pasado hoy, el primer aviso será mañana
@@ -158,6 +164,7 @@ async function api(req, env, url, owner) {
     }
     if ('max' in b) await setAjuste(env, 'max_por_proyecto', b.max);
     if ('altas' in b) await setAjuste(env, 'altas_por_dia', b.altas);
+    if ('limite' in b) await setAjuste(env, 'limite_' + b.limite.p, b.limite.fecha || '');
     return json({ ok: true });
   }
 

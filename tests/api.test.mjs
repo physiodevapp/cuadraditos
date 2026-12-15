@@ -367,6 +367,37 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   r = (await call('GET', '/api/state')).j.repasos;
   assert.ok(ag(T).includes('x2') && !ag(T).includes('x1'));
   assert.equal(r.projects.find((p) => p.id === 'prueba').late, 0, 'las altas en espera no son atrasados');
+
+  // Ritmo: empezados por día con algo previsto, en los 14 días anteriores (y hoy si ya se ha repasado)
+  {
+    const Q = 'ritmo', A = (id, fecha) => sql.prepare('INSERT OR IGNORE INTO agenda (fecha, punto_id) VALUES (?, ?)').run(fecha, id);
+    // Hace 10 días a hace 1: 3 empezados cada día menos uno (hace 5, no repasó: 0); hace 12, sin nada previsto (no cuenta)
+    let i = 0;
+    for (let d = 10; d >= 1; d--) {
+      for (let j = 0; j < 3; j++) { const id = `q${i++}`; P(id, Q, addDays(T, -d)); A(id, addDays(T, -d)); if (d !== 5) R(id, addDays(T, -d)); }
+    }
+    for (let j = 0; j < 9; j++) P(`qn${j}`, Q, addDays(T, 30)); // por empezar (más los 3 de hace 5 días)
+    let q = (await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q);
+    assert.equal(q.ritmo.hoy, 27 / 10, '27 empezados en 10 días con algo previsto');
+    assert.equal(q.ritmo.antes, 9 / 3, 'una semana atrás: 3 días medidos (hace 10, 9 y 8)');
+    assert.equal(q.ritmo.serie.length, 15); assert.equal(q.ritmo.serie[2], null, 'hace 12 días: nada previsto');
+    assert.equal(q.ritmo.serie[9], 0, 'hace 5 días: previsto y sin hacer'); assert.equal(q.ritmo.serie[14], null, 'hoy, aún nada');
+    // Hoy, con 2 extra empezados: cuenta hoy
+    R('qn0', T, 'acierto', 1); R('qn1', T, 'acierto', 1);
+    q = (await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q);
+    assert.equal(q.ritmo.hoy, 29 / 11); assert.equal(q.ritmo.serie[14], 2);
+    // Con menos de 3 días medidos no hay ritmo (la app usa lo previsto)
+    P('w1', 'nuevo', T); assert.equal((await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === 'nuevo').ritmo.hoy, null);
+    // Fecha límite: opcional, por proyecto, posterior a hoy; null la quita
+    assert.equal(q.limite, null);
+    assert.equal((await call('PATCH', '/api/repasos', { limite: { p: Q, fecha: T } })).status, 400, 'hoy no vale');
+    assert.equal((await call('PATCH', '/api/repasos', { limite: { p: Q, fecha: '2027-02-30' } })).status, 400);
+    assert.equal((await call('PATCH', '/api/repasos', { limite: { p: "x'", fecha: addDays(T, 40) } })).status, 400);
+    assert.equal((await call('PATCH', '/api/repasos', { limite: { p: Q, fecha: addDays(T, 40) } })).status, 200);
+    assert.equal((await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q).limite, addDays(T, 40));
+    assert.equal((await call('PATCH', '/api/repasos', { limite: { p: Q, fecha: null } })).status, 200);
+    assert.equal((await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q).limite, null);
+  }
 }
 
 // Versión: MAYOR.MENOR.ARREGLO, la misma en la app, el service worker y el Worker
