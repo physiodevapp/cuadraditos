@@ -3,10 +3,10 @@
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday, weekTarget } from './rules.js';
-import { suggestAlternatives, judgeRename, sameText } from './ai.js';
+import { suggestAlternatives, judgeRename, sameText, searchPoints } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE } from './repasos.js';
 
-const APP_VERSION = '3.16.0';
+const APP_VERSION = '3.17.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -139,6 +139,27 @@ async function api(req, env, url, owner) {
     const p = url.searchParams.get('p') || '';
     if (!/^[a-z0-9_-]{1,40}$/.test(p)) return fail('Proyecto no válido');
     return json(await repLista(env, madridNow().date, p, aj));
+  }
+
+  // Buscar por tema en «Lo que viene» (✨): la IA ordena los puntos relacionados con la búsqueda y se proponen
+  // 3 extra: los más relacionados que se pueden pedir (atrasados y altas que no son de hoy). Retirados, no.
+  if (path === '/api/repasos/buscar' && m === 'POST') {
+    const aj = await readAjustes(env);
+    if (aj.dueno !== owner) return fail('No encontrado', 404);
+    if (!env.ANTHROPIC_API_KEY) return fail('La búsqueda por tema no está configurada', 503);
+    const b = (await readBody(req)) || {};
+    const p = String(b.p || ''), q = String(b.q || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!/^[a-z0-9_-]{1,40}$/.test(p)) return fail('Proyecto no válido');
+    if (!q) return fail('Falta qué buscar');
+    const L = await repLista(env, madridNow().date, p, aj);
+    const cand = [...L.late.map((x) => ({ ...x, g: 'late' })), ...L.altas.map((x) => ({ ...x, g: 'altas' })), ...L.prox.map((x) => ({ ...x, g: 'prox' }))].slice(0, 400);
+    if (!cand.length) return json({ tema: '', ids: [], sugeridos: [] });
+    try {
+      const { tema, ids } = await searchPoints(env, { q, puntos: cand.map((x) => ({ id: String(x.id), titulo: String(x.titulo).slice(0, 120), bloque: String(x.bloque).slice(0, 60) })) });
+      const byId = new Map(cand.map((x) => [String(x.id), x]));
+      const sugeridos = ids.filter((id) => { const x = byId.get(id); return x.g === 'late' || (x.g === 'altas' && !x.hoy); }).slice(0, 3);
+      return json({ tema, ids, sugeridos });
+    } catch (e) { console.log('No se pudo buscar', String(e)); return fail('No se pudo buscar ahora', 502); }
   }
 
   // Ajustes de los repasos: hora del aviso ('' o null = sin aviso), máximo por proyecto y altas al día

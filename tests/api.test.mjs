@@ -54,7 +54,9 @@ globalThis.fetch = async (url, o) => {
     claudeCalls.push({ body, key: req.headers.get('x-api-key') || req.headers.get('authorization')?.replace(/^Bearer /, '') });
     if (claudeDown) return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }), { status: 529 });
     const data = JSON.parse(body.messages[0].content.replace(/<\/?datos>/g, ''));
-    const out = 'nombre_nuevo' in data
+    const out = 'busqueda' in data
+      ? { tema: 'hombro', ids: ['no-existe', ...data.puntos.map((x) => x.id).reverse(), data.puntos[0]?.id] }
+      : 'nombre_nuevo' in data
       ? { same: !/sentadillas/i.test(data.nombre_nuevo), reason: 'Pasa de un objetivo de ejercicio cardiovascular a uno de fuerza, así que el propósito cambia.' }
       : { proposito: 'cardio', suggestions: ['Comba', 'comba', 'Marcha en el sitio.', 'Hacer elíptica', 'Escaleras', 'Remo'] };
     return new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: body.model,
@@ -397,6 +399,30 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
     assert.equal((await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q).limite, addDays(T, 40));
     assert.equal((await call('PATCH', '/api/repasos', { limite: { p: Q, fecha: null } })).status, 200);
     assert.equal((await call('GET', '/api/state')).j.repasos.projects.find((p) => p.id === Q).limite, null);
+  }
+
+  // Buscar por tema (✨): la IA ordena los relacionados; se proponen 3 extra que se puedan pedir
+  {
+    const B = (b, e) => call('POST', '/api/repasos/buscar', b, e);
+    assert.equal((await B({ p: 'ritmo', q: 'hombro' })).status, 503, 'sin clave');
+    env.ANTHROPIC_API_KEY = 'sk-prueba';
+    assert.equal((await B({ p: 'ritmo', q: 'hombro' }, 'otra@x.com')).status, 404);
+    assert.equal((await B({ p: "x'", q: 'hombro' })).status, 400);
+    assert.equal((await B({ p: 'ritmo', q: '  ' })).status, 400);
+    const L = (await call('GET', '/api/repasos/lista?p=ritmo')).j;
+    const r = await B({ p: 'ritmo', q: 'hombro' });
+    assert.equal(r.status, 200); assert.equal(r.j.tema, 'hombro');
+    const cand = [...L.late, ...L.altas, ...L.prox].map((x) => x.id);
+    assert.equal(r.j.ids.length, Math.min(20, cand.length), 'sin ids inventados ni repetidos, como mucho 20');
+    assert.ok(r.j.ids.every((id) => cand.includes(id)));
+    assert.equal(r.j.ids[0], cand[cand.length - 1], 'en el orden de la IA');
+    const ok = new Set([...L.late.map((x) => x.id), ...L.altas.filter((x) => !x.hoy).map((x) => x.id)]);
+    assert.equal(r.j.sugeridos.length, 3); assert.ok(r.j.sugeridos.every((id) => ok.has(id)), 'solo atrasados y altas que no son de hoy');
+    assert.deepEqual(r.j.sugeridos, r.j.ids.filter((id) => ok.has(id)).slice(0, 3), 'los más relacionados');
+    const sent = JSON.parse(claudeCalls.at(-1).body.messages[0].content.replace(/<\/?datos>/g, ''));
+    assert.deepEqual(Object.keys(sent.puntos[0]).sort(), ['bloque', 'id', 'titulo'], 'solo id, título y bloque');
+    claudeDown = true; assert.equal((await B({ p: 'ritmo', q: 'hombro' })).status, 502); claudeDown = false;
+    delete env.ANTHROPIC_API_KEY;
   }
 }
 
