@@ -60,7 +60,7 @@ app en español de España, 24 h).
   fallos no bajan el color; los días sin nada previsto salen con borde discontinuo y no rompen la racha. Aviso diario a
   `hora_aviso` (11:00) si queda algo, con atrasados si pasan de 2 días de máximo (`aviso_enviado`). Pestaña «Repasos»
   (libro, siempre la última): panel «Hoy toca repasar» con una fila por proyecto → hoja con los puntos de hoy y los
-  próximos 7 días; tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
+  próximos 7 días (3.15.2: como «Lo que viene», título fijo arriba, los puntos se desplazan en su recuadro y la leyenda, los próximos días, los recuentos y el botón quedan fijos debajo); tocar un punto cambia la hoja a su detalle (nombre completo, caja, ★, hoy; volver regresa a la lista) y
   bajo los puntos, la leyenda «Fallo ■■■ Acierto ⓘ» (sin rojo: el fallo es el verde más tenue) cambia la
   hoja a «¿Qué significa cada cosa?» (colores, ★, cajas, extra, altas); la línea de recuentos («1 atrasado · 44 altas · 4 programados ›», mismos nombres y orden que las pestañas; corta para que quepa en una línea) cambia la hoja a
   «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda,
@@ -82,7 +82,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.15.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.15.1»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.15.2`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.15.2»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
