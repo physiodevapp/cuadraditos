@@ -95,6 +95,9 @@ export function avisoText(c, max) {
   return [hoy.length ? 'Hoy: ' + hoy.join(', ') : 'Hoy no toca nada', ...late].join(' · ');
 }
 
+// Hasta cuántos días se mira adelante para saber cuándo entra la última alta
+const HORIZONTE = 366;
+
 // Estado para la app (solo el dueño): cuadrícula, hoy por proyecto, previsión y ajustes.
 // Si la agenda de hoy no está generada (el cron no pasó), se genera aquí.
 export async function repState(env, today, aj) {
@@ -132,12 +135,14 @@ export async function repState(env, today, aj) {
      WHERE r.fecha = ?1 AND NOT EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = ?1 AND a.punto_id = r.punto_id)`, today);
   const counts = await q(
     `SELECT proyecto, SUM(activo = 1) AS activos, SUM(activo = 0) AS retirados,
-       SUM(activo = 1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS nuevos
+       SUM(activo = 1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS nuevos,
+       SUM(activo = 1 AND caja >= 4 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)) AS fijos,
+       SUM(CASE WHEN activo = 0 THEN 7 WHEN EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) THEN MIN(MAX(caja, 1), 6) ELSE 0 END) AS pasos
      FROM puntos p GROUP BY proyecto`);
   const due = await q(
     `SELECT proyecto, proximo, COUNT(*) AS n FROM puntos p
      WHERE activo = 1 AND proximo <= ?1 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)
-     GROUP BY proyecto, proximo`, addDays(today, 7));
+     GROUP BY proyecto, proximo`, addDays(today, HORIZONTE));
   const { late } = await todayCounts(env, today);
 
   const projects = counts.map((c) => c.proyecto).sort(byOrder).map((p) => {
@@ -149,16 +154,24 @@ export async function repState(env, today, aj) {
     let carry = due.filter((x) => x.proyecto === p && x.proximo <= today).reduce((s, x) => s + x.n, 0);
     // Las altas de hoy aún sin hacer se harán hoy: no cuentan para los próximos días
     let nuevos = Math.max(0, (c.nuevos || 0) - items.filter((x) => x.proyecto === p && x.nuevo).length);
+    // La misma cuenta sigue después de la semana, hasta que entra la última alta (`ultimaAlta`: el día de su
+    // primer repaso; hoy si las que quedan están en la agenda de hoy; null si no hay altas o no entran en un año).
+    // Solo cuenta los repasos ya fechados, no los que traerán las altas nuevas: es la fecha más temprana posible.
+    let ultimaAlta = c.nuevos && !nuevos ? today : null;
     const next = [];
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= HORIZONTE && (i <= 7 || nuevos > 0); i++) {
       const k = addDays(today, i);
       carry += due.filter((x) => x.proyecto === p && x.proximo === k).reduce((s, x) => s + x.n, 0);
       const n = Math.min(aj.max, carry); carry -= n;
       const alt = Math.min(aj.altas, aj.max - n, nuevos); nuevos -= alt;
-      next.push(n + alt);
+      if (alt && !nuevos) ultimaAlta = k;
+      if (i <= 7) next.push(n + alt);
     }
+    // Avance: hechos / posibles; cada punto da 7 pasos (cajas 1 a 6 y retirado), un alta 0
+    const total = (c.activos || 0) + (c.retirados || 0);
     return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], url: aj.urls?.[p] || null, items: its, late: late[p] || 0, next,
-      activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0 };
+      activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0,
+      fijos: c.fijos || 0, avance: total ? (c.pasos || 0) / (7 * total) : 0, ultimaAlta };
   });
   return {
     since: first || today, days, free, detail: D, projects,

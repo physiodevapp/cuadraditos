@@ -291,6 +291,11 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(orto.name, 'Pruebas Ortopédicas'); assert.equal(orto.items.length, 3); assert.equal(orto.late, 2);
   assert.equal(orto.activos, 7); assert.equal(orto.retirados, 1); assert.equal(orto.nuevos, 2); assert.equal(fisio.late, 0);
   assert.equal(orto.next.length, 7); assert.ok(orto.next.every((n) => n <= 3));
+  // Avance: o1 caja 3, o2 1, o3 2, o5 1 (o4 está en caja 1 pero sin repaso de alta: también 1) y el retirado 7; las altas 0
+  assert.equal(orto.fijos, 0); assert.ok(Math.abs(orto.avance - (3 + 1 + 2 + 1 + 1 + 7) / (7 * 8)) < 1e-9);
+  // Última alta, con la misma cuenta que los próximos días (lo de hoy sin hacer se arrastra): 5 pendientes con
+  // 3 al día dejan 1 hueco pasado mañana (o7) y o6 entra al otro
+  assert.equal(orto.ultimaAlta, addDays(T, 3)); assert.equal(fisio.ultimaAlta, addDays(T, 1), 'f2 y f3 entran hoy; f4, mañana');
   assert.equal(rep.days[T], undefined); assert.ok(!rep.free.includes(T)); assert.equal(rep.ajustes.hora, '11:00');
   // «Lo que viene»: todos los puntos por grupos, en el orden de la agenda (solo el dueño)
   const L = (await call('GET', '/api/repasos/lista?p=ortopedicas')).j;

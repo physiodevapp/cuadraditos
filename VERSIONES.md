@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.16.0 | — | Repasos: «Avance» en la hoja del proyecto (barra por tramos: altas, aprendiendo, consolidados) y cuándo entra la última alta |
 | 3.15.2 | — | La hoja del proyecto en Repasos: título fijo, los puntos de hoy se desplazan en su recuadro y lo de abajo queda fijo |
 | 3.15.1 | v46 | Casilla discontinua con el número dentro; cabecera «← adónde se vuelve» en escritorio |
 | 3.15.0 | v45 | «←» en escritorio, casilla para elegir extra, «Repasar» solo si queda algo hoy |
