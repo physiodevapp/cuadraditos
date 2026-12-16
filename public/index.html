@@ -106,9 +106,15 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .stat span{color:var(--mute);font-size:13px}
 .stat.hot b{color:var(--acc)}
 @media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
-/* 3.17.7: en Repasos, a dos columnas, las estadísticas se estiran hasta el final de las tarjetas de proyecto
-   (que ocupan más que «¿Cómo ha ido hoy?»), para que las dos columnas acaben a la misma altura */
-@media(min-width:760px){.day:has(#rpick:not([hidden])){align-items:stretch}}
+/* 3.17.7: en escritorio, las estadísticas marcan el alto de la fila también en Repasos (como en los objetivos):
+   «Hoy toca repasar» no cuenta para el alto (height:0) y se estira hasta él; las tarjetas de proyecto se reparten
+   lo que queda y, si no caben con 48 px, se desplazan dentro de su recuadro */
+@media (min-width:760px) and (hover:hover) and (pointer:fine){
+  .day:has(#rpick:not([hidden])){align-items:stretch}
+  #rpick{height:0;min-height:100%;display:flex;flex-direction:column}
+  #rpick .rps{flex:1;min-height:0;grid-auto-rows:minmax(48px,1fr);overflow-y:auto}
+  #rpick .prj{min-height:0}
+}
 
 footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
 /* Versión nueva: discreto, junto a la versión; el área táctil llega a 44 px con relleno y márgenes negativos */
