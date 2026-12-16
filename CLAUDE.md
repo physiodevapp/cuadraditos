@@ -104,7 +104,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.1»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -206,7 +206,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   en las esquinas redondeadas (margen de 14 px arriba y abajo). Las pestañas, la cuadrícula y las ruedas siguen sin barra.
 - **Escritorio** (v39; pantalla ≥ 760 px con ratón, `DESK`): la hoja es un panel lateral derecho de todo el alto (440 px)
   que forma parte de la vista: la principal se estrecha (`body.side`), no se oscurece ni queda `inert`, y la cuadrícula
-  recalcula sus semanas. Sin asa ni arrastre; se cierra con la X de arriba a la derecha (solo en escritorio, `.shx`), con Escape (un paso atrás) o al cambiar de pestaña. En las pantallas interiores sale arriba, a la altura de la X, «← adónde se vuelve» (`.shbk`, v45–46; `canBack()` con las mismas condiciones que `goBack()`, `backLabel()`: el proyecto, «Lo que viene» o el objetivo), que da un paso atrás como el gesto de volver; el título va debajo, a todo el ancho («Lo que viene» en vez de «Proyecto · todo»). Atajos fuera
+  recalcula sus semanas. Sin asa ni arrastre; el botón de abajo (Cancelar | Guardar, «Repasar en Claude», «Pedir 3 extra») va siempre al pie del panel (3.18.1); se cierra con la X de arriba a la derecha (solo en escritorio, `.shx`), con Escape (un paso atrás) o al cambiar de pestaña. En las pantallas interiores sale arriba, a la altura de la X, «← adónde se vuelve» (`.shbk`, v45–46; `canBack()` con las mismas condiciones que `goBack()`, `backLabel()`: el proyecto, «Lo que viene» o el objetivo), que da un paso atrás como el gesto de volver; el título va debajo, a todo el ancho («Lo que viene» en vez de «Proyecto · todo»). Atajos fuera
   del panel (`shortcut()`): 1–4 nivel, 0 quita, ↑ ↓ un día, ← → una semana, Mayús + ← → objetivo; el pie los explica.
   Resaltado al pasar el ratón. En el móvil nada de esto aplica.
 - **Escritorio ancho** (v40; ≥ 1280 px con ratón, `WIDE`): columna «Hoy» siempre visible a la derecha (360 px,
