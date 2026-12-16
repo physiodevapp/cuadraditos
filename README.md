@@ -6,6 +6,8 @@ con los días por semana que se quiera y su recordatorio con avisos nativos en e
 Al principio hay 3 huecos para objetivos; se ganan más con constancia (hasta 5) y un objetivo mantenido
 mucho tiempo pasa a ser hábito y deja su hueco libre (reglas en `src/rules.js`).
 
+**Demo**: https://edugamboa.com/cuadraditos/ (datos de ejemplo guardados solo en tu navegador; sin avisos ni IA).
+
 Todo corre en Cloudflare (plan gratuito), sin servidor propio:
 
 ```

@@ -1,0 +1,154 @@
+// API simulada para la demo pública (edugamboa.com/cuadraditos/). La inserta tools/demo.mjs antes del script de la
+// app, junto con src/rules.js, y responde a fetch('/api/...') en el propio navegador: sin Worker, sin Access, sin D1
+// y sin IA. Los datos son de ejemplo, se generan respecto a hoy y se guardan solo en este navegador (?reset los borra).
+// `evaluate` y `addDays` vienen de src/rules.js (las mismas reglas de constancia que el Worker).
+(function () {
+  const KEY = 'cd.demo.db';
+  const q = new URLSearchParams(location.search);
+  if (q.has('reset')) { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname); }
+
+  // Hoy en hora de Madrid, como el Worker
+  function madridNow() {
+    const f = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).map((p) => [p.type, p.value]));
+    return { date: `${f.year}-${f.month}-${f.day}`, hm: `${f.hour}:${f.minute}` };
+  }
+
+  // Generador pseudoaleatorio con semilla: la misma historia cada vez que se reinicia
+  function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+  function seed() {
+    const today = madridNow().date, r = rng(7);
+    const goals = [
+      { id: 'demo1', name: 'Caminar 30 minutos', created: addDays(today, -150), reminder: '19:30', per_week: 7, usual: 'Caminar', alts: ['Bici estática', 'Subir escaleras'], p: 0.88 },
+      { id: 'demo2', name: 'Leer', created: addDays(today, -60), reminder: '22:00', per_week: 5, usual: null, alts: [], p: 0.75 },
+      { id: 'demo3', name: 'Ejercicios de fuerza', created: addDays(today, -40), reminder: null, per_week: 3, usual: 'Gimnasio', alts: ['Bandas elásticas en casa'], p: 0.5 },
+    ];
+    const days = {}, hows = {};
+    for (const g of goals) {
+      days[g.id] = {}; hows[g.id] = {};
+      for (let k = g.created; k < today; k = addDays(k, 1)) {
+        if (r() > g.p) continue;
+        const x = r();
+        days[g.id][k] = x < 0.1 ? 1 : x < 0.25 ? 2 : x < 0.85 ? 3 : 4;
+        if (g.alts.length && r() < 0.2) hows[g.id][k] = g.alts[Math.floor(r() * g.alts.length)];
+      }
+      delete g.p; g.habit_since = null; g.deleted_at = null;
+    }
+    return { goals, days, hows, acc: null };
+  }
+
+  let db;
+  try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+  if (!db || !Array.isArray(db.goals)) db = seed();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+
+  const short = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const cleanAlts = (v) => {
+    if (!Array.isArray(v) || v.length > 4) return null;
+    const out = [];
+    for (const x of v) { const t = short(x); if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t); }
+    return out;
+  };
+
+  function state() {
+    const today = madridNow().date;
+    const goals = db.goals.filter((g) => !g.deleted_at).map((g) => ({
+      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, habit_since: g.habit_since,
+      usual: g.usual, alts: g.alts.slice(), days: { ...(db.days[g.id] || {}) }, hows: { ...(db.hows[g.id] || {}) },
+    }));
+    const ev = evaluate(goals, db.acc, today);
+    for (const [id, since] of Object.entries(ev.habits)) {
+      goals.find((g) => g.id === id).habit_since = since;
+      db.goals.find((g) => g.id === id).habit_since = since;
+    }
+    if (!db.acc || ev.earned) db.acc = ev.acc;
+    save();
+    return { goals, plan: ev.plan, earned: ev.earned };
+  }
+
+  // Sugerencias del plan B: en la demo, una lista fija según el tipo de objetivo (sin IA)
+  const SUG = [
+    [/camin|andar|correr|bici|cardio|paseo/i, ['Bici estática', 'Elíptica', 'Subir escaleras', 'Marcha en el sitio']],
+    [/le(e|er)|libro|estudi/i, ['Audiolibro', 'Artículo largo', 'Un capítulo']],
+    [/fuerza|gimnasio|pesas|sentadilla/i, ['Bandas elásticas', 'Peso corporal', 'Pesas en casa']],
+    [/medit|respir|relaj/i, ['Respiración 4-7-8', 'Paseo atento', 'Estiramientos']],
+  ];
+
+  const ok = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = (error, status = 400) => ok({ error }, status);
+  const goalOf = (id) => db.goals.find((g) => g.id === id) || null;
+
+  function handle(method, path, b) {
+    if (path === '/api/state' && method === 'GET') return ok({ ...state(), vapid: null, version: '0.0.0', today: madridNow().date });
+
+    if (path === '/api/goals' && method === 'POST') {
+      const name = String(b?.name || '').trim().slice(0, 60);
+      if (!name) return fail('Falta el nombre');
+      const perWeek = b?.per_week ?? 7;
+      const alts = cleanAlts(b?.alts ?? []);
+      if (!alts) return fail('Como mucho 4 alternativas');
+      const { plan } = state();
+      const NO_ADD = { cap: 'Has llegado al máximo de objetivos y hábitos', risk: 'Primero recupera el ritmo de tus objetivos', slots: 'No te quedan huecos libres' };
+      if (!plan.canAdd) return ok({ error: NO_ADD[plan.reason], plan }, 409);
+      const g = { id: 'g' + Math.random().toString(36).slice(2, 14), name, created: madridNow().date, reminder: null, per_week: perWeek, habit_since: null, usual: short(b?.usual) || null, alts, deleted_at: null };
+      db.goals.push(g); db.days[g.id] = {}; db.hows[g.id] = {}; save();
+      return ok({ ...g, days: {}, hows: {} }, 201);
+    }
+
+    const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
+    if (gm) {
+      const g = goalOf(gm[1]);
+      if (!g) return fail('No existe', 404);
+      if (gm[2] && method === 'POST') { g.deleted_at = null; save(); return ok({ ok: true }); }
+      if (method === 'DELETE') { g.deleted_at = Date.now(); save(); return ok({ ok: true }); }
+      if (method === 'PATCH') {
+        b = b || {};
+        if ('name' in b) { const n = String(b.name || '').trim().slice(0, 60); if (!n) return fail('Falta el nombre'); g.name = n; }
+        if ('usual' in b) g.usual = short(b.usual) || null;
+        if ('alts' in b) { const a = cleanAlts(b.alts); if (!a) return fail('Como mucho 4 alternativas'); g.alts = a; }
+        if ('per_week' in b) g.per_week = b.per_week;
+        if ('reminder' in b) g.reminder = b.reminder;
+        save();
+        return ok({ ok: true });
+      }
+    }
+
+    if (path === '/api/suggest' && method === 'POST') {
+      const name = `${b?.name || ''} ${b?.usual || ''}`;
+      const have = (b?.alts || []).map((x) => String(x).toLowerCase());
+      const list = (SUG.find(([re]) => re.test(name)) || [null, ['Versión corta', 'Otro momento del día', 'Con compañía']])[1];
+      return ok({ suggestions: list.filter((x) => !have.includes(x.toLowerCase())).slice(0, 3) });
+    }
+
+    if (path === '/api/days' && method === 'PUT') {
+      const level = Number(b?.level);
+      if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(b.day || '') || !Number.isInteger(level) || level < 0 || level > 4) return fail('Datos no válidos');
+      if (b.day > madridNow().date) return fail('Ese día aún no ha llegado');
+      const g = goalOf(String(b.goal || ''));
+      if (!g || g.deleted_at) return fail('No existe', 404);
+      const d = (db.days[g.id] ||= {}), h = (db.hows[g.id] ||= {});
+      if (level === 0) { delete d[b.day]; delete h[b.day]; }
+      else {
+        d[b.day] = level;
+        if ('how' in b) { if (b.how == null) delete h[b.day]; else if (g.alts.includes(short(b.how))) h[b.day] = short(b.how); else return fail('Esa alternativa no está en el plan B'); }
+      }
+      save();
+      return ok({ ok: true });
+    }
+
+    if (path.startsWith('/api/push/')) return fail('En la demo no hay avisos', 503);
+    if (path.startsWith('/api/repasos')) return fail('No encontrado', 404);
+    return fail('No encontrado', 404);
+  }
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init = {}) {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (!url.pathname.startsWith('/api/')) return realFetch(input, init);
+    let body = null;
+    try { body = init.body ? JSON.parse(init.body) : null; } catch (e) {}
+    await new Promise((r) => setTimeout(r, 120)); // un poco de latencia, como la red
+    return handle((init.method || 'GET').toUpperCase(), url.pathname, body);
+  };
+})();

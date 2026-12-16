@@ -112,6 +112,17 @@ Si la app abierta ve en `/api/state` una versión mayor que la suya (`newer()`: 
 versión nueva · Actualizar» (5 s, deslizable) y además «· ● Actualizar» en verde junto a la versión, abajo,
 que se queda hasta actualizar. Si no se actualiza, al abrir la app se pone al día sola.
 
+## Demo pública
+
+https://edugamboa.com/cuadraditos/ (GitHub Pages de este repo, origen «GitHub Actions»). La genera `tools/demo.mjs`
+(`npm run demo`, sale en `demo-dist/`, ignorada por git) y la publica `.github/workflows/demo.yml` en cada push a `main`.
+No toca `public/` ni el Worker: copia `public/index.html` con unos cambios de texto (rutas relativas, sin manifiesto,
+sin service worker, sin avisos, «Demo con datos de ejemplo» en el pie) y mete delante la API simulada de
+`tools/demo-api.js` con `src/rules.js` (las mismas reglas de constancia). Datos de ejemplo generados respecto a hoy,
+guardados solo en el navegador (`cd.demo.db`; `?reset` los borra). Sin IA: «Sugerir» devuelve una lista fija; sin Repasos.
+Cada cambio de `tools/demo.mjs` tiene que encajar exactamente una vez: si un cambio en `public/index.html` lo rompe,
+`npm test` falla (lo ejecuta al final), y hay que ajustar `tools/demo.mjs`. La demo no sube la versión de la PWA.
+
 ## Pruebas
 
 `npm test` — API, Access (firma, audiencia), recordatorios, cifrado e IA (API de Anthropic simulada), con D1 simulado (`node:sqlite`)
