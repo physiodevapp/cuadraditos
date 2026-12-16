@@ -415,6 +415,11 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .pk[aria-pressed=true] .ck{background:var(--acc);border:1.5px solid var(--acc)}
 .pk[aria-pressed=true] .ck svg{display:block}
 .pk[aria-pressed=true] .ck em{display:none}
+/* 3.17.1: los propuestos por «✨ Por tema» llevan su marca aunque se desmarquen (y en todas las pestañas):
+   «✨ Sugerido» delante del bloque y, sin marcar, la casilla en verde tenue */
+.sgb{color:var(--acc);font-weight:600}
+.pkr.sg .pk[aria-pressed=false] .ck{border:1.5px solid var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.seg.grp small .sgt{color:var(--acc)}
 @media (hover:hover){.pk:hover .ck{border-color:var(--acc)}}
 .step{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-top:6px}
 .step>span:first-child{font-weight:600}
@@ -544,7 +549,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.0';
+const VERSION='3.17.1';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1414,13 +1419,16 @@ const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes alta
 // Grupo elegido: el que se tocó o, si no, el primero que tenga algo
 const curGrp=L=>{const ok=GRP.filter(([g])=>L[g].length).map(([g])=>g);return ok.includes(SH.lg)?SH.lg:ok[0]||'late'};
 // Se pueden elegir para pedirlos como extra: los atrasados y las altas que no están en la agenda de hoy
-const pickable=(x,g)=>g==='late'||(g==='altas'&&!x.hoy);
-// Elegidos que siguen en la lista, en su orden (atrasados y luego altas)
-function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas'].flatMap(g=>L[g].filter(x=>pickable(x,g)&&s.has(x.id))):[]}
+// 3.17.1: también los programados (adelantarlos como extra: solo un fallo los cambia de caja). Lo de hoy no: ya toca.
+const pickable=(x,g)=>g==='late'||((g==='altas'||g==='prox')&&!x.hoy);
+// Elegidos que siguen en la lista, en su orden (atrasados, altas y programados)
+function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas','prox'].flatMap(g=>L[g].filter(x=>pickable(x,g)&&s.has(x.id))):[]}
 // Botones de abajo: con algo elegido, «Pedir estos N»; si no, «Pedir 3 extra» (si hay algo que adelantar)
 function listBot(p,go){
   const L=LISTS[p.id];if(!L||!p.url)return go;
   const ch=picked(L);
+  // 3.17.1: buscando y sin nada marcado, nada de «Pedir 3 extra» (los elegiría Claude, sin tener en cuenta la búsqueda)
+  if((SH.q||'').trim()&&!ch.length)return pendHoy(p)?`<a class="ok wide" ${claudeLink(p.url)}>Repasar${EXT}</a>`:'';
   const xl=ch.length?pickLink(p.url,ch):(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
   if(!xl)return go;
   const lab=ch.length===1?'Pedir este':ch.length?`Pedir estos ${ch.length}`:'Pedir 3 extra';
@@ -1435,9 +1443,14 @@ function listHTML(p,go){
   const gs=GRP.filter(([g])=>L[g].length),cur=curGrp(L);
   if(!gs.length)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Aún no hay puntos en este proyecto.</p></div><div class="pbot">${go}</div>`;
   const q=(SH.q||'').trim();
-  const tabs=gs.map(([g,,one,many])=>{const n=L[g].length;return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"><b>${n}</b><small>${n===1?one:many}</small></button>`}).join('');
+  const tabs=tabsHTML(L);
   const srch=`<div class="srch"><div class="sf">${LUPA}<input id="rq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Buscar punto…" aria-label="Buscar punto" value="${esc(SH.q||'')}"><button type="button" class="sx" data-x="rqClear" aria-label="Borrar búsqueda"${SH.q?'':' hidden'}>${XS}</button></div>${AIOK?`<button type="button" class="aib" data-x="repAI"${q&&!SH.aiBusy?'':' disabled'}>${SH.aiBusy?'Buscando…':'✨ Por tema'}</button>`:''}</div><p class="sres" id="sres" aria-live="polite"${q?'':' hidden'}>${q?searchInfo(L,q):''}</p>`;
   return `<div class="pfix">${head}${srch}<div class="seg grp" role="tablist" style="--n:${gs.length}"${q?' hidden':''}>${tabs}</div></div><div class="plist grpl" role="tabpanel">${listRows(p,L)}</div><div class="pbot">${listBot(p,go)}</div>`;
+}
+// Pestañas de los grupos; las que tienen algún «✨ Sugerido» lo llevan junto al nombre
+function tabsHTML(L){
+  const sug=new Set(SH.sug||[]),cur=curGrp(L);
+  return GRP.filter(([g])=>L[g].length).map(([g,,one,many])=>{const n=L[g].length,sg=L[g].some(x=>sug.has(x.id)&&pickable(x,g));return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"${sg?' aria-description="Con sugeridos"':''}><b>${n}</b><small>${n===1?one:many}${sg?'<span class="sgt"> ✨</span>':''}</small></button>`}).join('');
 }
 const LUPA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const XS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -1455,21 +1468,26 @@ function searchHits(L,q){
 }
 function searchInfo(L,q){
   const n=searchHits(L,q).length;
-  if(SH.ai&&SH.ai.q===q)return n?`✨ Relacionados con <b>${esc(SH.ai.tema||q)}</b> · ${n}`:`✨ Nada relacionado con «${esc(q)}»`;
+  if(SH.ai&&SH.ai.q===q){
+    if(!n)return `✨ Nada relacionado con «${esc(q)}»`;
+    const free=searchHits(L,q).some(({x,g})=>pickable(x,g));
+    return `✨ <b>${esc(SH.ai.tema||q)}</b> · ${n} ${n===1?'relacionado':'relacionados'}${free?'':' · ya están en lo de hoy'}`;
+  }
   return n?`${n} ${n===1?'punto':'puntos'}${AIOK?' · ✨ Por tema busca también lo relacionado':''}`:`Nada con «${esc(q)}»${AIOK?'. Prueba ✨ Por tema':''}`;
 }
 // Filas de la lista: las del grupo elegido o, buscando, los resultados (con su grupo delante del bloque)
 function listRows(p,L){
-  const q=(SH.q||'').trim(),on=new Set(SH.pick||[]);
+  const q=(SH.q||'').trim(),on=new Set(SH.pick||[]),sug=new Set(SH.sug||[]);
   const num=new Map(L.altas.filter(x=>!x.hoy).map((x,i)=>[x.id,i+1]));
   const row=(x,g,srch)=>{
     const em=g==='altas'&&!x.hoy?num.get(x.id):whenTxt({...x,g});
-    const sm=(srch?GLAB[g]+' · ':'')+(g==='altas'?esc(x.bloque):`${esc(x.bloque)} · caja ${x.caja}`);
+    const sg=sug.has(x.id)&&pickable(x,g);
+    const sm=(sg?'<span class="sgb">✨ Sugerido</span> · ':'')+(srch?GLAB[g]+' · ':'')+(g==='altas'?esc(x.bloque):`${esc(x.bloque)} · caja ${x.caja}`);
     const cls=g==='late'?' class="lt"':x.hoy?' class="ok2"':'';
     const body=`<span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${sm}</small></span>`;
     if(!(p.url&&pickable(x,g)))return `<button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}<em${cls}>${em}</em></button>`;
     const ck=g==='altas'?`<i class="ck"><em>${em}</em>${CHECK}</i>`:`<em${cls}>${em}</em><i class="ck">${CHECK}</i>`;
-    return `<div class="pkr"><button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}</button><button class="pk" type="button" data-pk="${esc(x.id)}" aria-pressed="${on.has(x.id)}" aria-label="Elegir para pedir como extra">${ck}</button></div>`;
+    return `<div class="pkr${sg?' sg':''}"><button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}</button><button class="pk" type="button" data-pk="${esc(x.id)}" aria-pressed="${on.has(x.id)}" aria-label="Elegir para pedir como extra">${ck}</button></div>`;
   };
   if(q)return searchHits(L,q).map(({x,g})=>row(x,g,true)).join('');
   const cur=curGrp(L);return L[cur].map(x=>row(x,cur)).join('');
@@ -1480,7 +1498,7 @@ function updSearch(){
   const q=(SH.q||'').trim(),l=document.querySelector('.grpl'),r=$('sres'),t=document.querySelector('.seg.grp'),a=document.querySelector('.aib'),x=document.querySelector('.srch .sx');
   if(l){l.innerHTML=listRows(p,L);l.scrollTop=0}
   if(r){r.hidden=!q;r.innerHTML=q?searchInfo(L,q):''}
-  if(t)t.hidden=!!q;if(x)x.hidden=!SH.q;
+  if(t){t.hidden=!!q;if(!q)t.innerHTML=tabsHTML(L)}if(x)x.hidden=!SH.q;
   if(a){a.disabled=!q||!!SH.aiBusy;a.textContent=SH.aiBusy?'Buscando…':'✨ Por tema'}
   const pb=document.querySelector('.pbot');if(pb)pb.innerHTML=listBot(p,goBtn(p));
 }
@@ -1492,6 +1510,7 @@ async function searchAI(){
     const j=await api('POST','/api/repasos/buscar',{p:p.id,q});
     if(SH.kind!=='rep'||SH.p!==p.id||!SH.list)return;
     SH.ai={q,tema:j.tema,ids:j.ids||[]};
+    SH.sug=[...(j.sugeridos||[])]; // la marca «✨ Sugerido» se queda hasta otra búsqueda ✨ o hasta cerrar la hoja
     const L=LISTS[p.id],cur=picked(L).map(x=>x.id),add=(j.sugeridos||[]).filter(id=>!cur.includes(id));
     SH.pick=[...cur,...add].slice(0,PICK_MAX); // marcados con ✓; el botón de abajo pasa a «Pedir estos N»
   }catch(e){

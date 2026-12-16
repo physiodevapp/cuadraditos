@@ -55,7 +55,8 @@ globalThis.fetch = async (url, o) => {
     if (claudeDown) return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }), { status: 529 });
     const data = JSON.parse(body.messages[0].content.replace(/<\/?datos>/g, ''));
     const out = 'busqueda' in data
-      ? { tema: 'hombro', ids: ['no-existe', ...data.puntos.map((x) => x.id).reverse(), data.puntos[0]?.id] }
+      ? { tema: 'hombro', ids: ['no-existe', ...data.puntos.map((x) => x.id).reverse(), data.puntos[0]?.id],
+        extra: ['no-existe', data.puntos.find((x) => !x.se_puede_pedir)?.id, ...data.puntos.filter((x) => x.se_puede_pedir).map((x) => x.id).slice(0, 2)].filter(Boolean) }
       : 'nombre_nuevo' in data
       ? { same: !/sentadillas/i.test(data.nombre_nuevo), reason: 'Pasa de un objetivo de ejercicio cardiovascular a uno de fuerza, así que el propósito cambia.' }
       : { proposito: 'cardio', suggestions: ['Comba', 'comba', 'Marcha en el sitio.', 'Hacer elíptica', 'Escaleras', 'Remo'] };
@@ -413,14 +414,18 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
     const r = await B({ p: 'ritmo', q: 'hombro' });
     assert.equal(r.status, 200); assert.equal(r.j.tema, 'hombro');
     const cand = [...L.late, ...L.altas, ...L.prox].map((x) => x.id);
-    assert.equal(r.j.ids.length, Math.min(20, cand.length), 'sin ids inventados ni repetidos, como mucho 20');
+    assert.equal(new Set(r.j.ids).size, r.j.ids.length, 'sin repetidos');
+    assert.ok(r.j.ids.length <= 23, 'como mucho 20 relacionados y los propuestos que falten');
     assert.ok(r.j.ids.every((id) => cand.includes(id)));
     assert.equal(r.j.ids[0], cand[cand.length - 1], 'en el orden de la IA');
-    const ok = new Set([...L.late.map((x) => x.id), ...L.altas.filter((x) => !x.hoy).map((x) => x.id)]);
-    assert.equal(r.j.sugeridos.length, 3); assert.ok(r.j.sugeridos.every((id) => ok.has(id)), 'solo atrasados y altas que no son de hoy');
-    assert.deepEqual(r.j.sugeridos, r.j.ids.filter((id) => ok.has(id)).slice(0, 3), 'los más relacionados');
+    const ok = new Set([...L.late.map((x) => x.id), ...[...L.altas, ...L.prox].filter((x) => !x.hoy).map((x) => x.id)]);
+    assert.equal(r.j.sugeridos.length, 3); assert.ok(r.j.sugeridos.every((id) => ok.has(id)), 'atrasados, y altas y programados que no son de hoy');
+    const propuestos = [...L.late, ...L.altas, ...L.prox].map((x) => x.id).filter((id) => ok.has(id)).slice(0, 2);
+    assert.deepEqual(r.j.sugeridos.slice(0, 2), propuestos, 'primero los que propone la IA (sin inventados ni de hoy)');
+    assert.equal(r.j.sugeridos[2], r.j.ids.filter((id) => ok.has(id) && !propuestos.includes(id))[0], 'y se completa con el más relacionado');
+    assert.ok(r.j.sugeridos.every((id) => r.j.ids.includes(id)), 'los propuestos salen en la lista');
     const sent = JSON.parse(claudeCalls.at(-1).body.messages[0].content.replace(/<\/?datos>/g, ''));
-    assert.deepEqual(Object.keys(sent.puntos[0]).sort(), ['bloque', 'id', 'titulo'], 'solo id, título y bloque');
+    assert.deepEqual(Object.keys(sent.puntos[0]).sort(), ['bloque', 'id', 'se_puede_pedir', 'titulo'], 'solo id, título, bloque y si se puede pedir');
     claudeDown = true; assert.equal((await B({ p: 'ritmo', q: 'hombro' })).status, 502); claudeDown = false;
     delete env.ANTHROPIC_API_KEY;
   }

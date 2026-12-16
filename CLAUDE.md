@@ -69,11 +69,15 @@ app en español de España, 24 h).
   mayúsculas, todas las palabras; `searchHits()`), oculta las pestañas y muestra los resultados de todos los grupos con el
   grupo delante del bloque («Por empezar · Hombro · Filtro 3»), y «✨ Por tema» (o Intro) pide a la IA los relacionados
   (`POST /api/repasos/buscar` `{p, q}` → `{tema, ids, sugeridos}`; `searchPoints()` en `src/ai.js`; solo se envían la búsqueda
-  y el id, título y bloque de los activos; hasta 20 en orden de relación; `sugeridos`: los 3 más relacionados entre
-  atrasados y altas que no son de hoy), que se marcan con ✓ (sin pasar de 5, sumados a los ya elegidos) y el botón pasa a
-  «Pedir estos 3 ↗»; sin clave, 503 y el botón ✨ desaparece; con fallo, 502 y queda el filtro; al cambiar el texto se vuelve
+  y el id, título, bloque y `se_puede_pedir` de los activos; hasta 20 en orden de relación; `sugeridos` (3.17.1): hasta 3 que
+  la IA elige para repasar juntos porque se refuerzan entre sí (`extra`), completados con los más relacionados que se
+  puedan pedir, y siempre dentro de `ids`), que se marcan con ✓ (sin pasar de 5, sumados a los ya elegidos) y el botón pasa a
+  «Pedir estos 3 ↗»; buscando y sin nada marcado no sale el «Pedir 3 extra» genérico (solo «Repasar», si queda algo de hoy);
+  si ningún resultado se puede pedir, la línea dice «ya están en lo de hoy»; los propuestos (`SH.sug`) llevan «✨ Sugerido» delante del bloque y, sin marcar, la
+  casilla en verde tenue (`.pkr.sg`), en los resultados y en las pestañas (que llevan ✨ junto al nombre si tienen alguno),
+  aunque se desmarquen o se borre la búsqueda; hasta otra búsqueda ✨ o hasta cerrar la hoja; sin clave, 503 y el botón ✨ desaparece; con fallo, 502 y queda el filtro; al cambiar el texto se vuelve
   al filtro; al escribir solo se repintan la lista y la línea de resultados (`updSearch()`), no el campo, la lista en su recuadro y el botón fijo abajo, para
-  adelantarlos como extra pidiéndolo en Claude; tocar el número o la casilla de un atrasado o de un alta que no es de hoy lo elige (v46: casilla discontinua con el número de las altas dentro; en los atrasados, vacía con «Hace N días» al lado; elegida, verde con ✓; filas `.pkr`; hasta 5, entre pestañas; se olvida al cerrar la hoja; v44) y el botón pasa a «Pedir estos N ↗», con «dame como extra: «título» [id], «título» [id]» (en el orden de la lista; Claude busca por el ID, porque un título puede llevar «»; plan versión 10); tocar el resto de la fila abre su detalle y volver regresa a la lista en el mismo sitio; si hay algo que adelantar (atrasados o altas que no
+  adelantarlos como extra pidiéndolo en Claude; tocar el número o la casilla de un atrasado, o de un alta o un programado que no son de hoy (programados desde 3.17.1), lo elige (v46: casilla discontinua con el número de las altas dentro; en los atrasados, vacía con «Hace N días» al lado; elegida, verde con ✓; filas `.pkr`; hasta 5, entre pestañas; se olvida al cerrar la hoja; v44) y el botón pasa a «Pedir estos N ↗», con «dame como extra: «título» [id], «título» [id]» (en el orden de la lista; Claude busca por el ID, porque un título puede llevar «»; plan versión 10); tocar el resto de la fila abre su detalle y volver regresa a la lista en el mismo sitio; si hay algo que adelantar (atrasados o altas que no
   son de hoy), abajo van «Pedir 3 extra ↗» | «Repasar ↗» mitad y mitad (v45: si hoy no queda nada pendiente en ese proyecto, «Repasar» no sale y el de pedir va solo, a lo ancho y en verde; en la hoja del proyecto, «Repasar en Claude» pasa a ser «Pedir 3 extra ↗»): el primero abre un chat nuevo en el proyecto con «dame 3
   extra» escrito (`extraLink()`, `claude.ai/new?project=<uuid>&q=…`); en Android por `intent://` a Chrome, porque la app de
   Claude pierde el proyecto con esa dirección y Chrome no (probado por Edu el 11/12); la hoja del proyecto lleva «Repasar en Claude ↗» (el detalle de un punto no lleva botón, desde v41: el repaso del día se hace en bloque y un enlace a un punto suelto haría dejar los demás), que abre un chat nuevo en el proyecto con «Vamos con el repaso de hoy» escrito (v42; refuerza que el primer mensaje empiece por los repasos, plan versión 8; `claudeLink()` y `extraLink()` usan `chatLink()`; en Android con un `intent://` a Chrome, como «Pedir 3 extra»; en el móvil de Edu está desactivado «Abrir enlaces compatibles» de la app de Claude, si no Chrome se los pasa a ella; `url_<proyecto>` en `ajustes`, solo
@@ -89,7 +93,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.16.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.16.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.1»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
