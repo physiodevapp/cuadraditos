@@ -5,7 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
-| 3.17.1 | — | Buscador de Repasos: los programados también se pueden elegir como extra; «✨ Por tema» marca hasta 3 que se refuerzan entre sí; buscando, sin «Pedir 3 extra» genérico |
+| 3.17.1 | — | Buscador de Repasos: los programados también se pueden elegir como extra; «✨ Por tema» marca hasta 3 que se refuerzan entre sí; los propuestos llevan «✨ Sugerido» aunque se desmarquen, también en las pestañas; buscando, sin «Pedir 3 extra» genérico |
 | 3.17.0 | — | Repasos: buscador en «Lo que viene» (filtro al momento y «✨ Por tema», que busca lo relacionado con la IA y marca 3 extra para pedir) |
 | 3.16.0 | — | Repasos: «Avance» en la hoja del proyecto (barra por tramos: altas, aprendiendo, consolidados) y «Tu ritmo»: cuándo estará todo empezado a tu ritmo real, con flecha frente a hace una semana y fecha límite opcional |
 | 3.15.2 | — | La hoja del proyecto en Repasos: título fijo, los puntos de hoy se desplazan en su recuadro y lo de abajo queda fijo |
