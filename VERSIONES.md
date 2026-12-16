@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.18.0 | — | Repasos: «Proyectos» en los ajustes (nombre, nombre corto con ✨ Sugerir sin repetir los de otro proyecto y enlace a Claude); un proyecto nuevo pide completarse en su tarjeta. Los nombres pasan del código a la base |
 | 3.17.7 | — | Repasos en escritorio: las estadísticas miden lo mismo que en los objetivos y las tarjetas de proyecto se reparten el alto que queda; con 3 o más proyectos, rejilla 2×2 con el nombre corto (caben 4 sin desplazar) |
 | 3.17.6 | — | Repasos: «Los cuadraditos de cada proyecto» (en «¿Qué significa cada color?») vuelve a verse en 2×2; se descolocaba porque compartía clase con la casilla de «Lo que viene» |
 | 3.17.5 | — | Repasos: «¿Qué significa cada cosa?» vuelve a caber sin desplazar con la letra grande de Android: los cuatro colores en dos columnas y textos más cortos |

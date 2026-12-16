@@ -83,6 +83,16 @@ app en español de España, 24 h).
   extra» escrito (`extraLink()`, `claude.ai/new?project=<uuid>&q=…`); en Android por `intent://` a Chrome, porque la app de
   Claude pierde el proyecto con esa dirección y Chrome no (probado por Edu el 11/12); la hoja del proyecto lleva «Repasar en Claude ↗» (el detalle de un punto no lleva botón, desde v41: el repaso del día se hace en bloque y un enlace a un punto suelto haría dejar los demás), que abre un chat nuevo en el proyecto con «Vamos con el repaso de hoy» escrito (v42; refuerza que el primer mensaje empiece por los repasos, plan versión 8; `claudeLink()` y `extraLink()` usan `chatLink()`; en Android con un `intent://` a Chrome, como «Pedir 3 extra»; en el móvil de Edu está desactivado «Abrir enlaces compatibles» de la app de Claude, si no Chrome se los pasa a ella; `url_<proyecto>` en `ajustes`, solo
   `https://claude.ai/project/<uuid>`; sin fila no hay botón; las URL no van en el repo); tocar la pestaña activa abre sus ajustes (aviso, máximo al día, altas al día; `PATCH /api/repasos`).
+  **Proyectos** (3.18.0): nombre, nombre corto y orden de cada proyecto en `ajustes` (`nombre_<p>`, `corto_<p>`, `orden_<p>`;
+  antes estaban en el código, migración `0006`), como el enlace `url_<p>`; los escribe la app, no los chats de estudio
+  (que solo escriben `puntos` y `repasos`). Sin nombre, el identificador con mayúscula y detrás de los que tienen orden.
+  En los ajustes de Repasos, «Proyectos ›» lista los proyectos con puntos y cada uno abre su pantalla: Nombre (con ✨ Sugerir:
+  `POST /api/repasos/nombre` `{p}` → `{nombre, corto, choca}`, `suggestProjectName()`; solo se envían el identificador, sus
+  bloques, hasta 20 títulos y los nombres de los demás), Nombre corto y Enlace al proyecto de Claude, Cancelar | Guardar
+  (`PATCH /api/repasos` con `{proyecto:{p, nombre, corto, url}}`). Ni el nombre ni el corto pueden coincidir con el nombre o el
+  corto de otro proyecto (sin tildes, mayúsculas ni puntuación, `normName()`): la app lo avisa y el Worker responde 409
+  `{choca}`. Un proyecto sin nombre o sin enlace (`prjTodo()`) lleva «Complétalo» en su tarjeta y, en su hoja, «Completa
+  el proyecto ›», que abre su pantalla (volver regresa a la hoja del proyecto).
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
 
@@ -94,7 +104,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.7`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.7»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -203,7 +213,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   `renderToday()`): una fila por objetivo (cuadrado de hoy, nivel, «2/4» de la semana; al pasar el ratón, los 4 niveles
   para marcar hoy sin cambiar de objetivo; tocarla lo lleva a la vista principal), una por proyecto de Repasos (abre su
   tarjeta) y el próximo aviso (mismas reglas que el cron: sin marcar, semana sin cumplir, no hábitos; Repasos solo si queda algo).
-  En Repasos (3.17.7), las estadísticas marcan el alto de la fila, como en los objetivos: «Hoy toca repasar» se estira hasta ellas y los proyectos se reparten el hueco; con 3 o más, rejilla 2×2 (`.rps.g2`) con el nombre corto (`short`, de `NAMES` en `src/repasos.js`); desde 5, se desplaza en su recuadro.
+  En Repasos (3.17.7), las estadísticas marcan el alto de la fila, como en los objetivos: «Hoy toca repasar» se estira hasta ellas y los proyectos se reparten el hueco; con 3 o más, rejilla 2×2 (`.rps.g2`) con el nombre corto (`short`); desde 5, se desplaza en su recuadro.
   La columna usa la clase `.hoy` (no `.today`, que es el cuadrado de hoy de la cuadrícula). Las tarjetas ocupan su sitio con el mismo ancho. En escritorio la cuadrícula muestra
   el año entero si caben las 53 semanas con cuadrados de 11 px o más (hueco de 3 px; `layoutGraph()`).
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

@@ -267,6 +267,11 @@ p.lab{margin-top:16px}
 .prj small{display:block;color:var(--mute);font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prj .sn{display:none}
 .prj small .lt{color:var(--warn)}
+.prj small .cp,.swrow small.lt{color:var(--acc)}
+/* 3.18.0: «Proyectos» (nombre, corto y enlace de cada uno) y el aviso de completar uno nuevo */
+.swrow.cmpl{border:1px solid var(--acc);padding:6px 12px}
+.lab .lh{font-size:13px}
+.perr{min-height:20px;margin:8px 0 0;color:var(--warn);font-size:14px}
 .dots{display:flex;gap:4px}
 .dots i,.pt>i{width:18px;height:18px;border-radius:4px;border:1px solid light-dark(#1f232812,#ffffff0d)}
 .prj .chev{width:20px;height:20px;color:var(--mute)}
@@ -586,7 +591,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.7';
+const VERSION='3.18.0';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -734,6 +739,7 @@ function gridStart(){const s=new Date();s.setHours(0,0,0,0);s.setDate(s.getDate(
 // ---------- Pintar ----------
 const HABIT='<svg class="hb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const BOOK='<svg class="bk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>';
+const SPARK='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const DOTS='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 function renderTabs(){
@@ -907,7 +913,7 @@ function renderRep(g){
   const R=S.rep,T=today(),[done,prev]=R.detail?.[T]||[0,0],ps=R.projects||[];
   const rows=ps.map(p=>{
     const ag=p.items.filter(x=>!x.extra),n=ag.filter(x=>x.resultado).length,ex=p.items.length-ag.length;
-    const sub=(ag.length?`${n} de ${ag.length}`:'Nada hoy')+(ex?` · +${ex} extra`:'')+(p.late?` · ${late(p.late)}`:'');
+    const sub=(ag.length?`${n} de ${ag.length}`:'Nada hoy')+(ex?` · +${ex} extra`:'')+(p.late?` · ${late(p.late)}`:'')+(prjTodo(p)?' · <span class="cp">Complétalo</span>':'');
     return `<button class="prj" type="button" data-rp="${esc(p.id)}" aria-haspopup="dialog"><span><b>${p.short&&p.short!==p.name?`<span class="ln">${esc(p.name)}</span><span class="sn">${esc(p.short)}</span>`:esc(p.name)}</b><small>${sub}</small></span><span class="dots" aria-hidden="true">${ag.map(x=>`<i class="${resCls(x.resultado)}"></i>`).join('')}</span>${CHEV}</button>`;
   }).join('');
   $('rpick').innerHTML=`<div class="dh"><div><h2>Hoy toca repasar</h2><p class="when">Hoy, ${esc(fmt(T))} · ${prev?`${done} de ${prev} hechos`:'nada previsto'}</p></div></div><div class="rps${ps.length>2?' g2':''}">${rows||'<p class="rpe">Aún no hay puntos. Claude los da de alta desde el chat de cada proyecto.</p>'}</div>`;
@@ -1059,11 +1065,12 @@ function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offset
 function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 // ¿Hay adónde volver? (las mismas condiciones que goBack)
 function canBack(){
-  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='goal'&&(SH.view==='planb'||SH.confirm)||SH.kind==='other'&&!!byId(SH.goalId);
+  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.confirm)||SH.kind==='other'&&!!byId(SH.goalId);
 }
 // Adónde se vuelve, para la fila «←» del panel de escritorio
 function backLabel(){
   if(SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);return SH.lim?'Tu ritmo':SH.list&&SH.pt!=null?'Lo que viene':p?p.name:'Atrás'}
+  if(SH.kind==='repset')return SH.view==='prj'&&SH.from==='rep'?prjOf(SH.ed)?.name||'Atrás':SH.view==='prj'?'Proyectos':'Repasos';
   return byId(SH.goalId)?.name||'Atrás';
 }
 function goBack(){
@@ -1072,6 +1079,7 @@ function goBack(){
   if(SH.kind==='rep'&&SH.leg){SH.leg=false;step(-1);return true}
   if(SH.kind==='rep'&&SH.pt!=null){SH.pt=null;step(-1);const l=document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0;return true}
   if(SH.kind==='rep'&&SH.list){SH.list=false;step(-1);return true}
+  if(SH.kind==='repset'&&SH.view){prjBack();return true}
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
   if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
   if(SH.kind==='other'&&byId(SH.goalId)){backToGoal();return true}
@@ -1096,7 +1104,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?repSetHTML():SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.view==='planb'?planBHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.view==='planb'?planBHTML():SH.confirm?confirmHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
   const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg&&!SH.rit;
   $('shb').classList.toggle('cols',SH.kind==='push'||lv||hoy);
@@ -1106,7 +1114,7 @@ function renderSheet(){
 }
 function afterSheet(first){
   const sh=$('sheet');
-  if(((SH.kind==='goal'&&!SH.confirm&&!SH.view)||SH.kind==='repset')&&SH.on)placeWheels();
+  if(((SH.kind==='goal'&&!SH.confirm&&!SH.view)||SH.kind==='repset'&&!SH.view)&&SH.on)placeWheels();
   if(SH.kind==='rep'&&SH.lim)placeDateWheels();
   remHint();fitSheet();
   if(first){if(SH.kind==='goal'&&!SH.goalId)$('gname').focus({preventScroll:true});else sh.focus({preventScroll:true})}
@@ -1267,7 +1275,8 @@ function repHTML(){
   };
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
-  return `<div class="pfix"><h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p></div>
+  const fix=prjTodo(p)?`<button type="button" class="swrow cmpl" data-x="prjFix" aria-haspopup="dialog"><span>Completa el proyecto<small>${esc(prjMiss(p))}</small></span>${CHEV}</button>`:'';
+  return `<div class="pfix"><h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>${fix}</div>
 ${p.items.length?`<div class="plist tdy">${p.items.map(it).join('')}</div><div class="pbot tdy"><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<div class="pbot tdy"><p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
 ${progHTML(p)}${go}</div>`;
@@ -1612,7 +1621,93 @@ function repSetHTML(){
 <p class="hint" id="remHint" hidden>Para recibirlo, activa los avisos (campana).</p>
 </div>
 ${stepHTML('max','Máximo al día','Por proyecto')}${stepHTML('altas','Altas al día','Puntos nuevos, si hay hueco')}
+<button type="button" class="swrow" data-x="prjs" aria-haspopup="dialog"><span>Proyectos<small>${esc(prjsSummary())}</small></span>${CHEV}</button>
 <div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="button" data-x="repSave">Guardar</button></div>`;
+}
+// 3.18.0: «Proyectos» (Ajustes de Repasos): nombre, nombre corto y enlace a Claude de cada proyecto, guardados en
+// `ajustes` (nombre_<p>, corto_<p>, url_<p>). Un proyecto nuevo (sin nombre o sin enlace) lo pide en su tarjeta.
+const prjOf=id=>(S.rep?.projects||[]).find(x=>x.id===id);
+const prjTodo=p=>!p.named||!p.url;
+const prjMiss=p=>!p.named&&!p.url?'Falta el nombre y el enlace':!p.named?'Falta el nombre':!p.url?'Falta el enlace a Claude':'';
+function prjsSummary(){
+  const ps=S.rep?.projects||[],f=ps.filter(prjTodo);
+  return f.length?`Completa ${f.map(p=>p.short).join(', ')}`:ps.length===1?'1 proyecto':`${ps.length} proyectos`;
+}
+function prjsHTML(){
+  const ps=S.rep?.projects||[];
+  const rows=ps.map(p=>`<button type="button" class="swrow" data-prj="${esc(p.id)}" aria-haspopup="dialog"><span>${esc(p.name)}<small${prjTodo(p)?' class="lt"':''}>${esc(prjTodo(p)?prjMiss(p):`${p.short} · con enlace a Claude`)}</small></span>${CHEV}</button>`).join('');
+  return `<h2 id="shTitle">Proyectos</h2><p class="sub">Los de estudio con Claude. Aparecen solos cuando Claude da de alta sus primeros puntos.</p>${rows||'<p class="rpe">Aún no hay ninguno.</p>'}`;
+}
+function prjHTML(){
+  const p=prjOf(SH.ed);if(!p)return '<h2 id="shTitle">Sin datos</h2>';
+  const f=SH.pf;
+  return `<form id="pjform" novalidate autocomplete="off"><h2 id="shTitle">${p.named?esc(p.name):'Proyecto nuevo'}</h2><p class="sub">En Claude se llama «${esc(p.id)}».</p>
+<div class="labrow"><label class="lab" for="pjn">Nombre</label>${SH.noAI?'':`<button type="button" class="sug" data-x="pjSug"${SH.pjBusy?' disabled':''}>${SPARK}${SH.pjBusy?'Pensando…':'Sugerir'}</button>`}</div>
+<input id="pjn" maxlength="40" enterkeyhint="next" placeholder="Ej.: Fisiología humana" value="${esc(f.nombre)}">
+<label class="lab" for="pjc">Nombre corto <span class="lh">· en los avisos y la rejilla</span></label>
+<input id="pjc" maxlength="14" enterkeyhint="next" placeholder="Ej.: Fisiología" value="${esc(f.corto)}">
+<label class="lab" for="pju">Enlace al proyecto de Claude</label>
+<input id="pju" type="url" inputmode="url" maxlength="200" enterkeyhint="done" placeholder="https://claude.ai/project/…" value="${esc(f.url)}">
+<p class="perr" id="pjErr" role="alert">${esc(SH.err||'')}</p>
+<div class="two"><button type="button" data-x="pjCancel">Cancelar</button><button class="ok" type="submit"${SH.pjSaving?' disabled':''}>Guardar</button></div></form>`;
+}
+// Abrir un proyecto: desde la lista de «Proyectos» o desde su hoja (aviso «Completa el proyecto»)
+function prjOpen(id,from){
+  const p=prjOf(id);if(!p)return;
+  const pf={nombre:p.named?p.name:'',corto:p.named?p.short:'',url:p.url||''};
+  if(from==='rep'){openSheet('repset',{...repSetState(),view:'prj',ed:id,from:'rep',pf});slide(1);$('sheet').focus({preventScroll:true})}
+  else{SH.view='prj';SH.ed=id;SH.from='prjs';SH.pf=pf;SH.err='';step(1)}
+}
+function prjBack(){
+  if(SH.view==='prj'&&SH.from==='rep'){const id=SH.ed;openSheet('rep',{p:id});loadList(id);slide(-1);$('sheet').focus({preventScroll:true});return}
+  SH.view=SH.view==='prj'?'prjs':null;SH.err='';step(-1);
+}
+const prjRead=()=>({nombre:$('pjn').value.trim().replace(/\s+/g,' '),corto:$('pjc').value.trim().replace(/\s+/g,' '),url:$('pju').value.trim()});
+const normName=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ]+/g,'');
+function prjCheck(f){
+  if(!f.nombre)return['pjn','Ponle un nombre'];
+  if(!f.corto)return['pjc','Ponle un nombre corto'];
+  for(const o of S.rep?.projects||[]){
+    if(o.id===SH.ed)continue;
+    for(const x of[o.name,o.short])for(const[k,v]of[['pjn',f.nombre],['pjc',f.corto]])if(normName(x)===normName(v))return[k,`Ya hay un proyecto que se llama «${x}»`];
+  }
+  if(f.url&&!/^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/.test(f.url))return['pju','Pega el enlace de un proyecto de claude.ai'];
+  return null;
+}
+function prjErr(k,msg){
+  SH.err=msg;$('pjErr').textContent=msg;
+  for(const i of['pjn','pjc','pju'])$(i)?.classList.toggle('bad',i===k);
+  if(k)$(k)?.focus({preventScroll:true});
+  fitSheet();
+}
+async function prjSave(){
+  if(SH.pjSaving)return;
+  const f=prjRead();SH.pf=f;
+  const bad=prjCheck(f);if(bad){prjErr(...bad);return}
+  const p=prjOf(SH.ed),id=SH.ed;
+  if(f.nombre===(p.named?p.name:'')&&f.corto===(p.named?p.short:'')&&f.url===(p.url||'')){prjBack();return}
+  SH.pjSaving=true;
+  try{
+    await api('PATCH','/api/repasos',{proyecto:{p:id,...f}});
+    Object.assign(p,{name:f.nombre,short:f.corto,url:f.url||null,named:true});cache();render();
+    SH.pjSaving=false;showToast('Guardado');prjBack();load();
+  }catch(e){
+    SH.pjSaving=false;
+    if(e.status===409)prjErr(normName(e.data?.choca)===normName(f.corto)?'pjc':'pjn',e.message);
+    else prjErr('',e.message.startsWith('El enlace')?e.message:'No se ha guardado: '+e.message);
+  }
+}
+// ✨ Sugerir: la IA propone nombre y corto (sin repetir los de otros proyectos); se pueden cambiar antes de guardar
+async function prjSuggest(){
+  if(SH.pjBusy)return;
+  SH.pf=prjRead();SH.pjBusy=true;renderSheet();fitSheet();
+  const id=SH.ed;
+  try{
+    const j=await api('POST','/api/repasos/nombre',{p:id});
+    if(SH.view==='prj'&&SH.ed===id){SH.pf={...SH.pf,nombre:j.nombre,corto:j.corto};SH.err=j.choca?`«${j.choca}» ya existe: cambia el nombre corto`:''}
+  }catch(e){if(e.status===503)SH.noAI=true;else showToast('No se pudo sugerir ahora')}
+  SH.pjBusy=false;
+  if(SH.view==='prj'&&SH.ed===id){renderSheet();fitSheet()}
 }
 async function saveRepSet(){
   const a=S.rep?.ajustes||{},st={...SH};closeSheet();
@@ -1781,6 +1876,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.k){if(goal()?.rep){repDay(b.dataset.k);return}sel=b.dataset.k;render();return}
   if(b.dataset.rp){openSheet('rep',{p:b.dataset.rp});loadList(b.dataset.rp);return}
+  if(b.dataset.prj&&SH.kind==='repset'){prjOpen(b.dataset.prj,'prjs');return}
   if(b.dataset.pt&&SH.kind==='rep'){SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
   if(b.dataset.pk&&SH.kind==='rep'){togglePick(b.dataset.pk);return}
   if(b.dataset.lm&&SH.kind==='rep'&&SH.lim){SH.ld=plusM(+b.dataset.lm);$('ldTxt').textContent=ldTxt(SH.ld);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));placeDateWheels();return}
@@ -1827,6 +1923,10 @@ document.addEventListener('click',e=>{
   if(x==='cancel')closeSheet();
   else if(x==='repSave')saveRepSet();
   else if(x==='repset')openSheet('repset',repSetState());
+  else if(x==='prjs'&&SH.kind==='repset'){SH.view='prjs';step(1)}
+  else if(x==='pjCancel')prjBack();
+  else if(x==='pjSug')prjSuggest();
+  else if(x==='prjFix'&&SH.kind==='rep')prjOpen(SH.p,'rep');
   else if(x==='planb')pbOpen();
   else if(x==='addAlt'){SH.pbUsual=$('pbu').value;addAlt()}
   else if(x==='pbCancel')pbClose(false);
@@ -1855,7 +1955,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='gname'){SH.name=e.target.value;e.target.classList.remove('bad')}
   if(e.target.id==='rq'&&SH.kind==='rep'){SH.q=e.target.value;updSearch()}
 });
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet();else if(e.target.id==='pbform')pbClose(true)});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet();else if(e.target.id==='pbform')pbClose(true);else if(e.target.id==='pjform')prjSave()});
 document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('wheel'))onWheelScroll()},true);
 document.addEventListener('keydown',e=>{
   const w=e.target.closest&&e.target.closest('.wheel');
