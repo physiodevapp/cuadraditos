@@ -419,7 +419,12 @@ button.cnt .chev{flex:none;width:20px;height:20px}
    «✨ Sugerido» delante del bloque y, sin marcar, la casilla en verde tenue */
 .sgb{color:var(--acc);font-weight:600}
 .pkr.sg .pk[aria-pressed=false] .ck{border:1.5px solid var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
-.seg.grp small .sgt{color:var(--acc)}
+.seg.grp b .sgt{font-size:11px;margin-left:2px;vertical-align:5px}
+.plist .gh{margin:0;padding:10px 14px 6px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--mute);background:var(--soft);border-bottom:1px solid var(--line)}
+.plist .gh~.gh{border-top:1px solid var(--line)}
+.sres:has(.rchip){overflow:visible}
+.sres .rchip{display:flex;align-items:center;min-height:44px;margin:-13px 0;padding:0;border:0;background:none;max-width:100%}
+.sres .rchip span{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (hover:hover){.pk:hover .ck{border-color:var(--acc)}}
 .step{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-top:6px}
 .step>span:first-child{font-weight:600}
@@ -549,7 +554,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.1';
+const VERSION='3.17.2';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1443,19 +1448,34 @@ function listHTML(p,go){
   const gs=GRP.filter(([g])=>L[g].length),cur=curGrp(L);
   if(!gs.length)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Aún no hay puntos en este proyecto.</p></div><div class="pbot">${go}</div>`;
   const q=(SH.q||'').trim();
-  const tabs=tabsHTML(L);
-  const srch=`<div class="srch"><div class="sf">${LUPA}<input id="rq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Buscar punto…" aria-label="Buscar punto" value="${esc(SH.q||'')}"><button type="button" class="sx" data-x="rqClear" aria-label="Borrar búsqueda"${SH.q?'':' hidden'}>${XS}</button></div>${AIOK?`<button type="button" class="aib" data-x="repAI"${q&&!SH.aiBusy?'':' disabled'}>${SH.aiBusy?'Buscando…':'✨ Por tema'}</button>`:''}</div><p class="sres" id="sres" aria-live="polite"${q?'':' hidden'}>${q?searchInfo(L,q):''}</p>`;
-  return `<div class="pfix">${head}${srch}<div class="seg grp" role="tablist" style="--n:${gs.length}"${q?' hidden':''}>${tabs}</div></div><div class="plist grpl" role="tabpanel">${listRows(p,L)}</div><div class="pbot">${listBot(p,go)}</div>`;
+  const tabs=q?stabsHTML(L,q):tabsHTML(L),nt=q?stabsN(L,q):gs.length;
+  const srch=`<div class="srch"><div class="sf">${LUPA}<input id="rq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Buscar punto…" aria-label="Buscar punto" value="${esc(SH.q||'')}"><button type="button" class="sx" data-x="rqClear" aria-label="Borrar búsqueda"${SH.q?'':' hidden'}>${XS}</button></div>${AIOK?`<button type="button" class="aib" data-x="repAI"${q&&!SH.aiBusy?'':' disabled'}>${SH.aiBusy?'Buscando…':'✨ Por tema'}</button>`:''}</div><p class="sres" id="sres" aria-live="polite"${q||SH.ai?'':' hidden'}>${sresHTML(L,q)}</p>`;
+  return `<div class="pfix">${head}${srch}<div class="seg grp" role="tablist" style="--n:${nt}"${q&&!nt?' hidden':''}>${tabs}</div></div><div class="plist grpl" role="tabpanel">${listRows(p,L)}</div><div class="pbot">${listBot(p,go)}</div>`;
 }
 // Pestañas de los grupos; las que tienen algún «✨ Sugerido» lo llevan junto al nombre
 function tabsHTML(L){
   const sug=new Set(SH.sug||[]),cur=curGrp(L);
-  return GRP.filter(([g])=>L[g].length).map(([g,,one,many])=>{const n=L[g].length,sg=L[g].some(x=>sug.has(x.id)&&pickable(x,g));return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"${sg?' aria-description="Con sugeridos"':''}><b>${n}</b><small>${n===1?one:many}${sg?'<span class="sgt"> ✨</span>':''}</small></button>`}).join('');
+  return GRP.filter(([g])=>L[g].length).map(([g,,one,many])=>{const n=L[g].length,sg=L[g].some(x=>sug.has(x.id)&&pickable(x,g));return `<button type="button" role="tab" data-lg="${g}" aria-selected="${g===cur}" aria-checked="${g===cur}"${sg?' aria-description="Con sugeridos"':''}><b>${n}${sg?'<span class="sgt">✨</span>':''}</b><small>${n===1?one:many}</small></button>`}).join('');
+}
+// 3.17.2: buscando, las pestañas filtran los resultados: «Todos» y las secciones que tienen alguno, con su número
+const hitGroups=(L,q)=>{const h=searchHits(L,q);return GRP.map(([g])=>[g,h.filter(o=>o.g===g)]).filter(([,a])=>a.length)};
+const curSg=(L,q)=>{const gs=hitGroups(L,q).map(([g])=>g);return gs.includes(SH.sg)?SH.sg:'all'};
+const stabsN=(L,q)=>{const n=hitGroups(L,q).length;return n?n+1:0};
+function stabsHTML(L,q){
+  const hg=hitGroups(L,q);if(!hg.length)return '';
+  const sug=new Set(SH.sug||[]),cur=curSg(L,q),sgOf=a=>a.some(({x,g})=>sug.has(x.id)&&pickable(x,g));
+  const tab=(k,n,lab,sg)=>`<button type="button" role="tab" data-sg="${k}" aria-selected="${k===cur}" aria-checked="${k===cur}"><b>${n}${sg?'<span class="sgt">✨</span>':''}</b><small>${lab}</small></button>`;
+  const all=hg.flatMap(([,a])=>a);
+  return tab('all',all.length,'todos',sgOf(all))+hg.map(([g,a])=>{const [,,one,many]=GRP.find(([k])=>k===g);return tab(g,a.length,a.length===1?one:many,sgOf(a))}).join('');
+}
+// Línea bajo el buscador: lo encontrado o, con el campo vacío (o con otro texto), el chip para volver a la última búsqueda ✨
+function sresHTML(L,q){
+  const chip=SH.ai&&SH.ai.q!==q?`<button type="button" class="rchip" data-x="rqBack" aria-label="Volver a la búsqueda por tema"><span>✨ ${esc(SH.ai.tema||SH.ai.q)} · ${searchHits(L,SH.ai.q).length} ›</span></button>`:'';
+  return q?(chip?chip:searchInfo(L,q)):chip;
 }
 const LUPA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const XS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 let AIOK=true; // «✨ Por tema» se oculta si el servidor dice que no está configurada (503)
-const GLAB={late:'Atrasado',altas:'Por empezar',prox:'Programado',ret:'Retirado'};
 // Sin tildes ni mayúsculas, para buscar «biceps» y encontrar «Bíceps»
 const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 // Resultados: con la búsqueda por tema de esta misma búsqueda, sus puntos en su orden; si no, los que contienen
@@ -1479,17 +1499,22 @@ function searchInfo(L,q){
 function listRows(p,L){
   const q=(SH.q||'').trim(),on=new Set(SH.pick||[]),sug=new Set(SH.sug||[]);
   const num=new Map(L.altas.filter(x=>!x.hoy).map((x,i)=>[x.id,i+1]));
-  const row=(x,g,srch)=>{
+  const row=(x,g)=>{
     const em=g==='altas'&&!x.hoy?num.get(x.id):whenTxt({...x,g});
     const sg=sug.has(x.id)&&pickable(x,g);
-    const sm=(sg?'<span class="sgb">✨ Sugerido</span> · ':'')+(srch?GLAB[g]+' · ':'')+(g==='altas'?esc(x.bloque):`${esc(x.bloque)} · caja ${x.caja}`);
+    const sm=(sg?'<span class="sgb">✨ Sugerido</span> · ':'')+(g==='altas'?esc(x.bloque):`${esc(x.bloque)} · caja ${x.caja}`);
     const cls=g==='late'?' class="lt"':x.hoy?' class="ok2"':'';
     const body=`<span><b>${x.star?'<span class="star">★</span> ':''}${esc(x.titulo)}</b><small>${sm}</small></span>`;
     if(!(p.url&&pickable(x,g)))return `<button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}<em${cls}>${em}</em></button>`;
     const ck=g==='altas'?`<i class="ck"><em>${em}</em>${CHECK}</i>`:`<em${cls}>${em}</em><i class="ck">${CHECK}</i>`;
     return `<div class="pkr${sg?' sg':''}"><button class="pt ni" type="button" data-pt="${esc(x.id)}">${body}</button><button class="pk" type="button" data-pk="${esc(x.id)}" aria-pressed="${on.has(x.id)}" aria-label="Elegir para pedir como extra">${ck}</button></div>`;
   };
-  if(q)return searchHits(L,q).map(({x,g})=>row(x,g,true)).join('');
+  if(q){
+    const hg=hitGroups(L,q),sg=curSg(L,q);
+    if(sg!=='all')return hg.find(([g])=>g===sg)[1].map(({x,g})=>row(x,g)).join('');
+    // «Todos»: por secciones, cada una con su título y, dentro, de más a menos relacionado
+    return hg.map(([g,a])=>`<p class="gh">${GRP.find(([k])=>k===g)[1]} · ${a.length}</p>`+a.map(({x,g})=>row(x,g)).join('')).join('');
+  }
   const cur=curGrp(L);return L[cur].map(x=>row(x,cur)).join('');
 }
 // Al escribir: solo cambian la lista, la línea de resultados, las pestañas y el botón ✨ (el campo no se repinta)
@@ -1497,8 +1522,8 @@ function updSearch(){
   const p=(S.rep?.projects||[]).find(x=>x.id===SH.p),L=p&&LISTS[p.id];if(!L)return;
   const q=(SH.q||'').trim(),l=document.querySelector('.grpl'),r=$('sres'),t=document.querySelector('.seg.grp'),a=document.querySelector('.aib'),x=document.querySelector('.srch .sx');
   if(l){l.innerHTML=listRows(p,L);l.scrollTop=0}
-  if(r){r.hidden=!q;r.innerHTML=q?searchInfo(L,q):''}
-  if(t){t.hidden=!!q;if(!q)t.innerHTML=tabsHTML(L)}if(x)x.hidden=!SH.q;
+  if(r){r.hidden=!q&&!SH.ai;r.innerHTML=sresHTML(L,q)}
+  if(t){const n=q?stabsN(L,q):GRP.filter(([g])=>L[g].length).length;t.hidden=!!q&&!n;t.style.setProperty('--n',n);t.innerHTML=q?stabsHTML(L,q):tabsHTML(L)}if(x)x.hidden=!SH.q;
   if(a){a.disabled=!q||!!SH.aiBusy;a.textContent=SH.aiBusy?'Buscando…':'✨ Por tema'}
   const pb=document.querySelector('.pbot');if(pb)pb.innerHTML=listBot(p,goBtn(p));
 }
@@ -1509,7 +1534,7 @@ async function searchAI(){
   try{
     const j=await api('POST','/api/repasos/buscar',{p:p.id,q});
     if(SH.kind!=='rep'||SH.p!==p.id||!SH.list)return;
-    SH.ai={q,tema:j.tema,ids:j.ids||[]};
+    SH.ai={q,tema:j.tema,ids:j.ids||[]};SH.sg='all'; // se guarda aunque se borre el campo: el chip la recupera
     SH.sug=[...(j.sugeridos||[])]; // la marca «✨ Sugerido» se queda hasta otra búsqueda ✨ o hasta cerrar la hoja
     const L=LISTS[p.id],cur=picked(L).map(x=>x.id),add=(j.sugeridos||[]).filter(id=>!cur.includes(id));
     SH.pick=[...cur,...add].slice(0,PICK_MAX); // marcados con ✓; el botón de abajo pasa a «Pedir estos N»
@@ -1726,6 +1751,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.pt&&SH.kind==='rep'){SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.pt=b.dataset.pt;step(1);return}
   if(b.dataset.pk&&SH.kind==='rep'){togglePick(b.dataset.pk);return}
   if(b.dataset.lm&&SH.kind==='rep'&&SH.lim){SH.ld=plusM(+b.dataset.lm);$('ldTxt').textContent=ldTxt(SH.ld);b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));placeDateWheels();return}
+  if(b.dataset.sg&&SH.kind==='rep'){if(SH.sg!==b.dataset.sg){SH.sg=b.dataset.sg;updSearch()}return}
   if(b.dataset.lg&&SH.kind==='rep'){if(SH.lg!==b.dataset.lg){SH.lg=b.dataset.lg;renderSheet();afterSheet()}return}
   if(b.dataset.st){
     const k=b.dataset.st,[lo,hi]=LIM[k];SH[k]=Math.max(lo,Math.min(hi,SH[k]+ +b.dataset.d));
@@ -1777,7 +1803,8 @@ document.addEventListener('click',e=>{
   else if(x==='noDel'){SH.confirm=false;step(-1)}
   else if(x==='repLeg'&&SH.kind==='rep'){SH.leg=true;step(1)}
   else if(x==='repAI'&&SH.kind==='rep')searchAI();
-  else if(x==='rqClear'&&SH.kind==='rep'){SH.q='';SH.ai=null;updSearch();$('rq')?.focus()}
+  else if(x==='rqClear'&&SH.kind==='rep'){SH.q='';const i=$('rq');if(i)i.value='';updSearch();i?.focus()}
+  else if(x==='rqBack'&&SH.kind==='rep'&&SH.ai){SH.q=SH.ai.q;SH.sg='all';const i=$('rq');if(i)i.value=SH.q;updSearch()}
   else if(x==='repRit'&&SH.kind==='rep'){SH.rit=true;step(1)}
   else if(x==='repLim'&&SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);SH.ld=p?.limite&&p.limite>today()?p.limite:plusM(2);SH.lim=true;step(1)}
   else if(x==='limCancel'&&SH.kind==='rep')goBack();
@@ -1793,7 +1820,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='gname'){SH.name=e.target.value;e.target.classList.remove('bad')}
-  if(e.target.id==='rq'&&SH.kind==='rep'){SH.q=e.target.value;if(SH.ai&&SH.ai.q!==SH.q.trim())SH.ai=null;updSearch()}
+  if(e.target.id==='rq'&&SH.kind==='rep'){SH.q=e.target.value;updSearch()}
 });
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet();else if(e.target.id==='pbform')pbClose(true)});
 document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('wheel'))onWheelScroll()},true);
