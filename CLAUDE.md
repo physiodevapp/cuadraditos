@@ -94,7 +94,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.5`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.5»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.6`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.6»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -170,7 +170,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   En objetivos de menos de 7 días por semana, cada semana cumplida lleva detrás un fondo verde tenue
   (`.wk.met`) y la leyenda dice «N semanas cumplidas». Tocar el nombre del nivel del día (o la leyenda)
   abre «¿Qué significa cada color?», con el nivel de ese día resaltado. En Repasos esa hoja acaba con «Los cuadraditos de cada
-  proyecto» (Pendiente, Fallo, Pista, Acierto, en dos columnas para que quepa sin desplazar).
+  proyecto» (Pendiente, Fallo, Pista, Acierto, en dos columnas para que quepa sin desplazar; clase `.lg4`, no `.pk`, que es la casilla de «Lo que viene»).
 - **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
   tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
