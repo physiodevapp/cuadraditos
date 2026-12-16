@@ -106,6 +106,9 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .stat span{color:var(--mute);font-size:13px}
 .stat.hot b{color:var(--acc)}
 @media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
+/* 3.17.7: en Repasos, a dos columnas, las estadísticas se estiran hasta el final de las tarjetas de proyecto
+   (que ocupan más que «¿Cómo ha ido hoy?»), para que las dos columnas acaben a la misma altura */
+@media(min-width:760px){.day:has(#rpick:not([hidden])){align-items:stretch}}
 
 footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
 /* Versión nueva: discreto, junto a la versión; el área táctil llega a 44 px con relleno y márgenes negativos */
@@ -567,7 +570,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.6';
+const VERSION='3.17.7';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');

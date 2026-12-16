@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.17.7 | — | Repasos en escritorio: las estadísticas se estiran para acabar a la misma altura que las tarjetas de proyecto de «Hoy toca repasar» |
 | 3.17.6 | — | Repasos: «Los cuadraditos de cada proyecto» (en «¿Qué significa cada color?») vuelve a verse en 2×2; se descolocaba porque compartía clase con la casilla de «Lo que viene» |
 | 3.17.5 | — | Repasos: «¿Qué significa cada cosa?» vuelve a caber sin desplazar con la letra grande de Android: los cuatro colores en dos columnas y textos más cortos |
 | 3.17.4 | — | Repasos: «¿Qué significa cada cosa?» cabe sin desplazar: «Barra de avance» en un recuadro con la barra en miniatura y sus tres colores en columnas; notas más cortas |
