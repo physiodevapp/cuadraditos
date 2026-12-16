@@ -3,10 +3,10 @@
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
 import { evaluate, monday, weekTarget } from './rules.js';
-import { suggestAlternatives, judgeRename, sameText, searchPoints } from './ai.js';
-import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE } from './repasos.js';
+import { suggestAlternatives, judgeRename, sameText, searchPoints, suggestProjectName } from './ai.js';
+import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
 
-const APP_VERSION = '3.17.6';
+const APP_VERSION = '3.18.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -166,7 +166,27 @@ async function api(req, env, url, owner) {
     } catch (e) { console.log('No se pudo buscar', String(e)); return fail('No se pudo buscar ahora', 502); }
   }
 
-  // Ajustes de los repasos: hora del aviso ('' o null = sin aviso), máximo por proyecto y altas al día
+  // ✨ Sugerir nombre y nombre corto de un proyecto (Ajustes de Repasos › Proyectos): la IA ve solo su
+  // identificador, sus bloques y unos títulos, y los nombres de los demás para no repetirlos
+  if (path === '/api/repasos/nombre' && m === 'POST') {
+    const aj = await readAjustes(env);
+    if (aj.dueno !== owner) return fail('No encontrado', 404);
+    if (!env.ANTHROPIC_API_KEY) return fail('Las sugerencias no están configuradas', 503);
+    const p = String(((await readBody(req)) || {}).p || '');
+    const ids = await projIds(env, aj);
+    if (!ids.includes(p)) return fail('Proyecto no válido');
+    const q = async (s) => (await env.DB.prepare(s).bind(p).all()).results;
+    const bloques = (await q('SELECT bloque, COUNT(*) AS n FROM puntos WHERE proyecto = ?1 GROUP BY bloque ORDER BY n DESC LIMIT 15')).map((r) => String(r.bloque).slice(0, 60));
+    const titulos = (await q('SELECT titulo FROM puntos WHERE proyecto = ?1 ORDER BY creado, id LIMIT 20')).map((r) => String(r.titulo).slice(0, 120));
+    const otros = ids.filter((o) => o !== p && projInfo(aj, o).named).map((o) => ({ nombre: projInfo(aj, o).name, corto: projInfo(aj, o).short }));
+    try {
+      const s = await suggestProjectName(env, { id: p, bloques, titulos, otros });
+      return json({ ...s, choca: nameClash(aj, ids, p, s.nombre, s.corto) });
+    } catch (e) { console.log('No se pudo sugerir el nombre', String(e)); return fail('No se pudo sugerir ahora', 502); }
+  }
+
+  // Ajustes de los repasos: hora del aviso ('' o null = sin aviso), máximo por proyecto y altas al día;
+  // con `proyecto: {p, nombre, corto, url}`, el nombre, el corto y el enlace a Claude de un proyecto
   if (path === '/api/repasos' && m === 'PATCH') {
     const aj = await readAjustes(env);
     if (aj.dueno !== owner) return fail('No encontrado', 404);
@@ -180,6 +200,28 @@ async function api(req, env, url, owner) {
       const l = b.limite || {};
       if (!/^[a-z0-9_-]{1,40}$/.test(l.p || '')) return fail('Proyecto no válido');
       if (l.fecha !== null && !(typeof l.fecha === 'string' && DATE_RE.test(l.fecha) && new Date(l.fecha + 'T12:00:00Z').toISOString().slice(0, 10) === l.fecha && l.fecha > madridNow().date)) return fail('Fecha no válida');
+    }
+    // Proyecto: nombre (hasta 40), corto (hasta 14) y enlace ('' = sin enlace); ninguno igual que el de otro
+    let pr = null;
+    if ('proyecto' in b) {
+      const x = b.proyecto || {}, ids = await projIds(env, aj);
+      const clean = (v, n) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
+      pr = { p: String(x.p || ''), nombre: clean(x.nombre, 40), corto: clean(x.corto, 14), url: clean(x.url, 200) };
+      if (!ids.includes(pr.p)) return fail('Proyecto no válido');
+      if (!pr.nombre || !pr.corto) return fail('Falta el nombre');
+      if (pr.url && !PROJECT_URL.test(pr.url)) return fail('El enlace tiene que ser de un proyecto de claude.ai');
+      const c = nameClash(aj, ids, pr.p, pr.nombre, pr.corto);
+      if (c) return json({ error: `Ya hay un proyecto que se llama «${c}»`, choca: c }, 409);
+    }
+    if (pr) {
+      await setAjuste(env, 'nombre_' + pr.p, pr.nombre);
+      await setAjuste(env, 'corto_' + pr.p, pr.corto);
+      await setAjuste(env, 'url_' + pr.p, pr.url);
+      // El primero que se nombra va detrás de los que ya tienen orden
+      if (aj.nombres?.[pr.p]?.orden == null) {
+        const os = Object.values(aj.nombres || {}).map((n) => n.orden).filter(Number.isInteger);
+        await setAjuste(env, 'orden_' + pr.p, os.length ? Math.max(...os) + 1 : 1);
+      }
     }
     if ('hora' in b) {
       await setAjuste(env, 'hora_aviso', b.hora || '');

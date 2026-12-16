@@ -5,16 +5,36 @@
 import { addDays } from './rules.js';
 
 export const REP_DEFAULTS = { max_por_proyecto: 3, altas_por_dia: 3, hora_aviso: '11:00' };
-const NAMES = {
-  ortopedicas: ['Pruebas Ortopédicas', 'Ortopédicas'],
-  fisiologia: ['Fisiología humana', 'Fisiología'],
+// Nombre, nombre corto y orden de cada proyecto: en `ajustes` (nombre_<p>, corto_<p>, orden_<p>), que se
+// ponen desde la app (Ajustes de Repasos › Proyectos). Sin nombre, el identificador con mayúscula, y la app
+// pide completarlo. Orden: el de `orden_<p>`; los que no lo tienen, detrás y por identificador.
+const cap = (p) => p.charAt(0).toUpperCase() + p.slice(1);
+export function projInfo(aj, p) {
+  const n = aj?.nombres?.[p] || {};
+  return { name: n.nombre || cap(p), short: n.corto || n.nombre || cap(p), named: !!(n.nombre && n.corto) };
+}
+const byOrder = (aj) => (a, b) => {
+  const o = (p) => aj?.nombres?.[p]?.orden ?? Infinity;
+  return (o(a) - o(b)) || a.localeCompare(b);
 };
-const ORDER = Object.keys(NAMES);
-const nameOf = (p) => NAMES[p] || [p.charAt(0).toUpperCase() + p.slice(1), p.charAt(0).toUpperCase() + p.slice(1)];
-const byOrder = (a, b) => ((ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
+// Proyectos con algún punto (activo o retirado), en su orden
+export async function projIds(env, aj) {
+  return (await env.DB.prepare('SELECT DISTINCT proyecto FROM puntos').all()).results.map((r) => r.proyecto).sort(byOrder(aj));
+}
+// ¿Choca este nombre (o este corto) con el de otro proyecto? Devuelve el nombre con el que choca, o null.
+export function nameClash(aj, ids, p, nombre, corto) {
+  for (const o of ids) {
+    if (o === p) continue;
+    const i = projInfo(aj, o);
+    for (const x of [i.name, i.short]) if (normName(x) && (normName(x) === normName(nombre) || normName(x) === normName(corto))) return x;
+  }
+  return null;
+}
+// Para comparar nombres: sin tildes, mayúsculas, espacios ni puntuación («Fisiología» = «fisiologia.»)
+export const normName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, '');
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PROJECT_URL = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
+export const PROJECT_URL = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
 
 // Ajustes con sus valores por defecto. hora_aviso '' = sin aviso.
 export async function readAjustes(env) {
@@ -34,6 +54,15 @@ export async function readAjustes(env) {
     // Fecha límite opcional de cada proyecto (limite_<proyecto>, AAAA-MM-DD); vacía o sin fila = sin fecha
     limites: Object.fromEntries(rows.filter((r) => r.clave.startsWith('limite_') && DATE_RE.test(r.valor || ''))
       .map((r) => [r.clave.slice(7), r.valor])),
+    // Nombre largo, corto y orden de cada proyecto (nombre_<p>, corto_<p>, orden_<p>)
+    nombres: rows.reduce((o, r) => {
+      const m = /^(nombre|corto|orden)_([a-z0-9_-]{1,40})$/.exec(r.clave);
+      if (!m || !String(r.valor || '').trim()) return o;
+      const v = m[1] === 'orden' ? parseInt(r.valor, 10) : String(r.valor).trim();
+      if (m[1] === 'orden' && !Number.isInteger(v)) return o;
+      (o[m[2]] ??= {})[m[1]] = v;
+      return o;
+    }, {}),
   };
 }
 export async function setAjuste(env, clave, valor) {
@@ -91,10 +120,11 @@ async function todayCounts(env, day) {
 
 // Texto del aviso: «Hoy: 3 de Ortopédicas, 2 de Fisiología · Ortopédicas: 7 atrasados»
 // (atrasados solo si pasan de 2 días de máximo). null = nada que avisar.
-export function avisoText(c, max) {
-  const ps = [...new Set([...Object.keys(c.pend), ...Object.keys(c.late)])].sort(byOrder);
-  const hoy = ps.filter((p) => c.pend[p]).map((p) => `${c.pend[p]} de ${nameOf(p)[1]}`);
-  const late = ps.filter((p) => c.late[p] > 2 * max).map((p) => `${nameOf(p)[1]}: ${c.late[p]} atrasados`);
+export function avisoText(c, max, aj) {
+  const ps = [...new Set([...Object.keys(c.pend), ...Object.keys(c.late)])].sort(byOrder(aj));
+  const sh = (p) => projInfo(aj, p).short;
+  const hoy = ps.filter((p) => c.pend[p]).map((p) => `${c.pend[p]} de ${sh(p)}`);
+  const late = ps.filter((p) => c.late[p] > 2 * max).map((p) => `${sh(p)}: ${c.late[p]} atrasados`);
   if (!hoy.length && !late.length) return null;
   return [hoy.length ? 'Hoy: ' + hoy.join(', ') : 'Hoy no toca nada', ...late].join(' · ');
 }
@@ -160,7 +190,7 @@ export async function repState(env, today, aj) {
   const hoyHecho = new Set((await q(
     'SELECT DISTINCT p.proyecto FROM repasos r JOIN puntos p ON p.id = r.punto_id WHERE r.fecha = ?1', today)).map((r) => r.proyecto));
 
-  const projects = counts.map((c) => c.proyecto).sort(byOrder).map((p) => {
+  const projects = counts.map((c) => c.proyecto).sort(byOrder(aj)).map((p) => {
     const c = counts.find((x) => x.proyecto === p);
     const its = items.filter((x) => x.proyecto === p)
       .map(({ id, titulo, bloque, estrella, caja, resultado, caja_antes, extra }) => ({ id, titulo, bloque, star: !!estrella, caja, caja_antes, resultado, extra: !!extra }))
@@ -199,7 +229,7 @@ export async function repState(env, today, aj) {
     for (let i = 14; i >= 1; i--) { const k = addDays(today, -i); serie.push(activo(k) ? empezados(k) : null); }
     serie.push(conHoy ? empezados(today) : null);
     const ritmo = { hoy: pace(addDays(today, -1), conHoy), antes: pace(addDays(today, -8), false), serie };
-    return { id: p, name: nameOf(p)[0], short: nameOf(p)[1], url: aj.urls?.[p] || null, items: its, late: late[p] || 0, next,
+    return { id: p, ...projInfo(aj, p), url: aj.urls?.[p] || null, items: its, late: late[p] || 0, next,
       activos: c.activos || 0, retirados: c.retirados || 0, nuevos: c.nuevos || 0,
       fijos: c.fijos || 0, avance: total ? (c.pasos || 0) / (7 * total) : 0, ultimaAlta, ritmo, limite: aj.limites?.[p] || null };
   });
@@ -233,7 +263,7 @@ export async function repLista(env, today, p, aj) {
   const prox = act.filter((r) => r.visto && (r.hoy || r.proximo > today))
     .sort(cmp((a, b) => b.hoy - a.hoy, by((r) => r.proximo), (a, b) => b.estrella - a.estrella, (a, b) => a.caja - b.caja, by((r) => r.id)));
   const ret = rows.filter((r) => r.activo !== 1).sort(cmp(by((r) => r.ultimo || ''), by((r) => r.id))).reverse();
-  return { id: p, name: nameOf(p)[0], late: late.map(it), altas: altas.map(it), prox: prox.map(it), ret: ret.map(it) };
+  return { id: p, name: projInfo(aj, p).name, late: late.map(it), altas: altas.map(it), prox: prox.map(it), ret: ret.map(it) };
 }
 
 // Cron (cada 5 min): agenda al cambiar de día y aviso a su hora (una vez al día, dentro de la hora
@@ -246,6 +276,6 @@ export async function repCron(env, now) {
   await setAjuste(env, 'aviso_enviado', now.date);
   const m = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
   if (m(now.hm) - m(aj.hora) >= 60) return null;
-  const body = avisoText(await todayCounts(env, now.date), aj.max);
+  const body = avisoText(await todayCounts(env, now.date), aj.max, aj);
   return body && { owner: aj.dueno, body };
 }

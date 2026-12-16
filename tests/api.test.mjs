@@ -54,7 +54,8 @@ globalThis.fetch = async (url, o) => {
     claudeCalls.push({ body, key: req.headers.get('x-api-key') || req.headers.get('authorization')?.replace(/^Bearer /, '') });
     if (claudeDown) return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'x' } }), { status: 529 });
     const data = JSON.parse(body.messages[0].content.replace(/<\/?datos>/g, ''));
-    const out = 'busqueda' in data
+    const out = 'identificador' in data ? { nombre: '«Anatomía   humana».', corto: 'Anatomía' }
+      : 'busqueda' in data
       ? { tema: 'hombro', ids: ['no-existe', ...data.puntos.map((x) => x.id).reverse(), data.puntos[0]?.id],
         extra: ['no-existe', data.puntos.find((x) => !x.se_puede_pedir)?.id, ...data.puntos.filter((x) => x.se_puede_pedir).map((x) => x.id).slice(0, 2)].filter(Boolean) }
       : 'nombre_nuevo' in data
@@ -263,14 +264,18 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(level(0, 3, 0), 0); assert.equal(level(1, 3, 0), 1); assert.equal(level(2, 3, 0), 2);
   assert.equal(level(3, 3, 0), 3); assert.equal(level(3, 3, 1), 4); assert.equal(level(1, 2, 0), 2);
   assert.equal(level(0, 0, 1), 4, 'nada previsto y un ★ de reserva: De más'); assert.equal(level(0, 0, 0), 0);
-  assert.equal(avisoText({ pend: { fisiologia: 2, ortopedicas: 3 }, late: { ortopedicas: 7, fisiologia: 6 } }, 3),
+  // Nombres y orden de los proyectos: los de la migración 0006 (antes estaban en el código)
+  const AJ = { nombres: { ortopedicas: { nombre: 'Pruebas Ortopédicas', corto: 'Ortopédicas', orden: 1 }, fisiologia: { nombre: 'Fisiología humana', corto: 'Fisiología', orden: 2 } } };
+  assert.equal(avisoText({ pend: { fisiologia: 2, ortopedicas: 3 }, late: { ortopedicas: 7, fisiologia: 6 } }, 3, AJ),
     'Hoy: 3 de Ortopédicas, 2 de Fisiología · Ortopédicas: 7 atrasados', 'atrasados solo si pasan de 2 días de máximo');
-  assert.equal(avisoText({ pend: {}, late: {} }, 3), null);
+  assert.equal(avisoText({ pend: {}, late: {} }, 3, AJ), null);
+  assert.equal(avisoText({ pend: { anatomia: 2 }, late: {} }, 3, AJ), 'Hoy: 2 de Anatomia', 'sin nombre: el identificador con mayúscula');
 
   // Sin dueño: nadie ve los repasos
   r = await call('GET', '/api/state'); assert.equal(r.j.repasos, undefined);
   assert.equal((await call('PATCH', '/api/repasos', { max: 2 })).status, 404);
   sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('dueno', 'Edu@x.com')").run();
+  sql.exec(fs.readFileSync(ROOT + 'migrations/0006-nombres-proyectos.sql', 'utf8'));
   const T = today, P = (id, proy, proximo, estrella = 0, caja = 1) => sql.prepare(
     'INSERT INTO puntos (id, proyecto, bloque, titulo, estrella, caja, proximo, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, proy, 'Bloque', 'Punto ' + id, estrella, caja, proximo, addDays(T, -30));
@@ -318,6 +323,50 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   r = (await call('GET', '/api/state')).j.repasos;
   assert.equal(r.projects[0].url, 'https://claude.ai/project/00000000-0000-0000-0000-000000000001');
   assert.equal(r.projects[1].url, null, 'lo que no es un proyecto de claude.ai no se envía');
+  assert.equal(orto.short, 'Ortopédicas'); assert.equal(orto.named, true);
+
+  // Nombres de los proyectos (Ajustes › Proyectos): nombre, corto y enlace, sin repetir los de otro proyecto
+  {
+    const PP = (x, e) => call('PATCH', '/api/repasos', { proyecto: x }, e);
+    const U = 'https://claude.ai/project/00000000-0000-0000-0000-000000000002';
+    P('a1', 'anatomia', T); sql.prepare('UPDATE puntos SET bloque = ?, titulo = ? WHERE id = ?').run('Hombro', 'Manguito rotador', 'a1');
+    let s = (await call('GET', '/api/state')).j.repasos;
+    let an = s.projects.find((p) => p.id === 'anatomia');
+    assert.deepEqual([an.name, an.short, an.named], ['Anatomia', 'Anatomia', false], 'sin nombre: el identificador y falta completarlo');
+    assert.equal(s.projects.at(-1).id, 'anatomia', 'sin orden: detrás de los que lo tienen');
+    assert.equal((await PP({ p: 'anatomia', nombre: 'Anatomía', corto: 'Anatomía' }, 'otra@x.com')).status, 404);
+    assert.equal((await PP({ p: 'noexiste', nombre: 'X', corto: 'X' })).status, 400, 'solo proyectos con puntos');
+    assert.equal((await PP({ p: 'anatomia', nombre: ' ', corto: 'A' })).status, 400);
+    assert.equal((await PP({ p: 'anatomia', nombre: 'Anatomía', corto: 'Anatomía', url: 'https://otra.web/x' })).status, 400, 'solo enlaces de proyectos de claude.ai');
+    let r2 = await PP({ p: 'anatomia', nombre: 'Anatomía humana', corto: 'fisiologia' });
+    assert.equal(r2.status, 409, 'el corto coincide con otro (sin tildes ni mayúsculas)'); assert.equal(r2.j.choca, 'Fisiología');
+    assert.equal((await PP({ p: 'anatomia', nombre: 'Pruebas ortopedicas.', corto: 'Anato' })).status, 409, 'el nombre también');
+    assert.equal((await PP({ p: 'anatomia', nombre: '  Anatomía   humana ', corto: 'Anatomía', url: U })).status, 200);
+    s = (await call('GET', '/api/state')).j.repasos; an = s.projects.find((p) => p.id === 'anatomia');
+    assert.deepEqual([an.name, an.short, an.named, an.url], ['Anatomía humana', 'Anatomía', true, U]);
+    assert.equal(sql.prepare("SELECT valor FROM ajustes WHERE clave = 'orden_anatomia'").get().valor, '3', 'detrás de los demás');
+    // Cambiar el suyo propio (y quitar el enlace) no choca consigo mismo; el orden no cambia
+    assert.equal((await PP({ p: 'anatomia', nombre: 'Anatomía humana', corto: 'Anatomía', url: '' })).status, 200);
+    s = (await call('GET', '/api/state')).j.repasos;
+    assert.equal(s.projects.find((p) => p.id === 'anatomia').url, null);
+    assert.deepEqual(s.projects.slice(0, 3).map((p) => p.id), ['ortopedicas', 'fisiologia', 'anatomia']);
+    assert.equal((await call('GET', '/api/repasos/lista?p=anatomia')).j.name, 'Anatomía humana');
+    // ✨ Sugerir: solo el identificador, bloques, unos títulos y los nombres de los demás
+    const SG = (b, e) => call('POST', '/api/repasos/nombre', b, e);
+    assert.equal((await SG({ p: 'anatomia' })).status, 503, 'sin clave');
+    env.ANTHROPIC_API_KEY = 'sk-prueba';
+    assert.equal((await SG({ p: 'anatomia' }, 'otra@x.com')).status, 404);
+    assert.equal((await SG({ p: 'noexiste' })).status, 400);
+    r2 = await SG({ p: 'anatomia' });
+    assert.equal(r2.status, 200); assert.deepEqual([r2.j.nombre, r2.j.corto, r2.j.choca], ['Anatomía humana', 'Anatomía', null]);
+    const sent = JSON.parse(claudeCalls.at(-1).body.messages[0].content.replace(/<\/?datos>/g, ''));
+    assert.deepEqual(Object.keys(sent).sort(), ['bloques', 'identificador', 'otros_proyectos', 'titulos']);
+    assert.deepEqual(sent.bloques, ['Hombro']); assert.deepEqual(sent.titulos, ['Manguito rotador']);
+    assert.deepEqual(sent.otros_proyectos.map((x) => x.corto), ['Ortopédicas', 'Fisiología']);
+    claudeDown = true; assert.equal((await SG({ p: 'anatomia' })).status, 502); claudeDown = false;
+    delete env.ANTHROPIC_API_KEY;
+    sql.prepare("DELETE FROM agenda WHERE punto_id = 'a1'").run(); sql.prepare("DELETE FROM puntos WHERE id = 'a1'").run();
+  }
   // Generar otra vez no duplica ni pasa del máximo
   sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
   await call('GET', '/api/state'); assert.equal(ag(T).length, 6);
