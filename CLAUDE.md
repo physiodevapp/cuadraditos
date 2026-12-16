@@ -104,7 +104,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.1»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 

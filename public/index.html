@@ -55,7 +55,12 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 .tabs.fl{--fl:28px}
 .tabs.fr{--fr:28px}
 .tab{flex:none;border-radius:999px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px}
-.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);padding-right:10px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);padding-right:8px}
+/* 3.18.1: el «⋯» del chip activo es un botón que se ve (círculo con fondo propio): abre los ajustes del objetivo o de Repasos */
+.tab .ed{display:grid;place-items:center;width:30px;height:30px;margin:0 0 0 2px;border-radius:50%;background:color-mix(in srgb,var(--bg) 22%,transparent);transition:background .12s}
+.tab .ed svg{width:18px;height:18px;opacity:1}
+#tip{position:fixed;z-index:40;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;white-space:nowrap;opacity:0;transform:translateY(-4px);transition:opacity .12s,transform .12s}
+#tip.on{opacity:1;transform:none}
 .tab svg{width:18px;height:18px;opacity:.75}
 
 .board{border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px}
@@ -162,6 +167,8 @@ footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:w
 .shb input{user-select:text;-webkit-user-select:text;touch-action:manipulation}
 .lab{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+/* 3.18.1: si la hoja no cabe (letra grande, panel de escritorio bajo), Cancelar | Guardar quedan siempre a la vista */
+.sheet.scrolls .shb>.two:last-child,.sheet.scrolls .shb>form>.two:last-child{position:sticky;bottom:0;z-index:1;background:var(--sheet);padding:10px 0 2px;box-shadow:0 -14px 14px -4px var(--sheet)}
 .two button,.wide{min-height:50px;font-weight:600;font-size:16px}
 .wide{width:100%;margin-top:18px}
 .del{display:block;width:100%;margin-top:12px;min-height:48px;background:transparent;border-color:transparent;color:var(--warn);font-weight:600}
@@ -271,6 +278,8 @@ p.lab{margin-top:16px}
 /* 3.18.0: «Proyectos» (nombre, corto y enlace de cada uno) y el aviso de completar uno nuevo */
 .swrow.cmpl{border:1px solid var(--acc);padding:6px 12px}
 .lab .lh{font-size:13px}
+.ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ttl .edb{flex:none;min-height:36px;margin:-4px -6px 0 0;padding:0 12px;border:0;background:transparent;color:var(--acc);font-weight:600;font-size:15px}
 .perr{min-height:20px;margin:8px 0 0;color:var(--warn);font-size:14px}
 .dots{display:flex;gap:4px}
 .dots i,.pt>i{width:18px;height:18px;border-radius:4px;border:1px solid light-dark(#1f232812,#ffffff0d)}
@@ -418,10 +427,17 @@ button.cnt .chev{flex:none;width:20px;height:20px}
   .shbk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sheet.bk .shb{padding-top:62px}
   .shb h2{padding-right:36px}
+  /* 3.18.1: ruedas de 3 filas y hora algo menor, para que los ajustes quepan sin desplazar en pantallas bajas (125 %) */
+  .big{font-size:48px;margin:2px 0 6px}
+  .wheels,.wheel{height:132px}
+  .wheel{padding:44px 0}
+  .band{top:44px}
+  .ttl{padding-right:40px}.ttl h2{padding-right:0}
   .shb{flex:1;padding:24px 24px 22px}
   .sheet.tall{height:auto}
   .cell{cursor:pointer}
   .cell:not(.sel):not(.fut):hover{box-shadow:inset 0 0 0 1px var(--mute)}
+  .tab[aria-selected=true]:hover .ed{background:color-mix(in srgb,var(--bg) 40%,transparent)}
   .tab:not([aria-selected=true]):hover,.lv button:hover,.rl button:hover,.plist button:hover{background:var(--soft)}
   kbd{font:inherit;font-weight:600;color:var(--ink)}
 }
@@ -569,6 +585,7 @@ if(matchMedia('(display-mode: standalone)').matches){const f=screen.height-inner
   <button class="shx" id="shx" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="shb" id="shb"></div>
 </section>
+<div id="tip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo" type="button">Deshacer</button></div>
 <script>
 {
@@ -591,7 +608,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.18.0';
+const VERSION='3.18.1';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -745,12 +762,21 @@ const DOTS='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><cir
 function renderTabs(){
   const g=goal();
   const rg=repGoal(),ron=!!g&&g.rep;
-  $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab${x.habit_since?' habit':''}" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}${x.habit_since?' aria-description="Hábito"':''}>${x.habit_since?HABIT:''}${esc(x.name)}${on?DOTS:''}</button>`}).join('')
-    +(rg?`<button class="tab rep" role="tab" type="button" data-g="${REP}" aria-selected="${ron}"${ron?' aria-haspopup="dialog"':''}>${BOOK}Repasos${ron?DOTS:''}</button>`:'');
+  $('tabs').innerHTML=S.goals.map(x=>{const on=!!g&&x.id===g.id;return `<button class="tab${x.habit_since?' habit':''}" role="tab" type="button" data-g="${esc(x.id)}" aria-selected="${on}"${on?' aria-haspopup="dialog"':''}${x.habit_since?' aria-description="Hábito"':''}>${x.habit_since?HABIT:''}${esc(x.name)}${on?`<span class="ed" data-tip="Editar objetivo">${DOTS}</span>`:''}</button>`}).join('')
+    +(rg?`<button class="tab rep" role="tab" type="button" data-g="${REP}" aria-selected="${ron}"${ron?' aria-haspopup="dialog"':''}>${BOOK}Repasos${ron?`<span class="ed" data-tip="Ajustes de Repasos">${DOTS}</span>`:''}</button>`:'');
   $('addGoal').hidden=!loaded;
   tabFade();
 }
 // Difumina el borde izquierdo o derecho de las pestañas si por ese lado hay más que desplazar
+// 3.18.1: en escritorio, al pasar el ratón por el «⋯» del chip activo, una etiqueta debajo dice qué abre
+// (fija en la pantalla: la fila de pestañas recorta lo que sale de ella)
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType!=='mouse')return;
+  const ed=e.target.closest&&e.target.closest('.tab .ed'),t=$('tip');
+  if(!ed){t.classList.remove('on');return}
+  const r=ed.getBoundingClientRect();t.textContent=ed.dataset.tip;
+  t.style.left=Math.max(8,r.left+r.width/2-t.offsetWidth/2)+'px';t.style.top=(r.bottom+10)+'px';t.classList.add('on');
+});
 function tabFade(){
   const t=$('tabs'),x=Math.abs(t.scrollLeft),m=t.scrollWidth-t.clientWidth;
   t.classList.toggle('fl',x>1);t.classList.toggle('fr',x<m-1);
@@ -1276,7 +1302,7 @@ function repHTML(){
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
   const fix=prjTodo(p)?`<button type="button" class="swrow cmpl" data-x="prjFix" aria-haspopup="dialog"><span>Completa el proyecto<small>${esc(prjMiss(p))}</small></span>${CHEV}</button>`:'';
-  return `<div class="pfix"><h2 id="shTitle">${esc(p.name)} · hoy</h2><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>${fix}</div>
+  return `<div class="pfix"><div class="ttl"><h2 id="shTitle">${esc(p.name)} · hoy</h2>${fix?'':'<button type="button" class="edb" data-x="prjFix" aria-haspopup="dialog">Editar</button>'}</div><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>${fix}</div>
 ${p.items.length?`<div class="plist tdy">${p.items.map(it).join('')}</div><div class="pbot tdy"><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<div class="pbot tdy"><p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
 ${progHTML(p)}${go}</div>`;
@@ -1614,6 +1640,7 @@ const LIM={max:[1,9],altas:[0,9]};
 const stepHTML=(k,l,sub)=>`<div class="step"><span>${l}<small>${sub}</small></span><span class="ctl"><button type="button" data-st="${k}" data-d="-1" aria-label="Menos"${SH[k]<=LIM[k][0]?' disabled':''}>−</button><b id="st-${k}" aria-live="polite">${SH[k]}</b><button type="button" data-st="${k}" data-d="1" aria-label="Más"${SH[k]>=LIM[k][1]?' disabled':''}>+</button></span></div>`;
 function repSetHTML(){
   return `<h2 id="shTitle">Repasos</h2><p class="sub">No ocupa hueco. Lo marca Claude al terminar cada repaso.</p>
+<button type="button" class="swrow" data-x="prjs" aria-haspopup="dialog"><span>Proyectos<small>${esc(prjsSummary())}</small></span>${CHEV}</button>
 <button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span><span id="remLab">${remLab()}</span><small id="remSub">${remSub()}</small></span><i class="knob"></i></button>
 <div id="remBox"${SH.on?'':' hidden'}>
 <div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
@@ -1621,7 +1648,6 @@ function repSetHTML(){
 <p class="hint" id="remHint" hidden>Para recibirlo, activa los avisos (campana).</p>
 </div>
 ${stepHTML('max','Máximo al día','Por proyecto')}${stepHTML('altas','Altas al día','Puntos nuevos, si hay hueco')}
-<button type="button" class="swrow" data-x="prjs" aria-haspopup="dialog"><span>Proyectos<small>${esc(prjsSummary())}</small></span>${CHEV}</button>
 <div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="button" data-x="repSave">Guardar</button></div>`;
 }
 // 3.18.0: «Proyectos» (Ajustes de Repasos): nombre, nombre corto y enlace a Claude de cada proyecto, guardados en
