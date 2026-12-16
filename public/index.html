@@ -435,6 +435,20 @@ button.cnt .chev{flex:none;width:20px;height:20px}
   .ttl{padding-right:40px}.ttl h2{padding-right:0}
   .shb{flex:1;padding:24px 24px 22px}
   .sheet.tall{height:auto}
+  /* 3.18.1: el botón de abajo (Cancelar | Guardar, «Pedir 3 extra», «Repasar en Claude») siempre al pie del panel, a la
+     misma altura en todas las pantallas. En columna flexible los márgenes no se solapan: se compensa el de .sub */
+  .shb:not(.cols){display:flex;flex-direction:column}
+  .shb:not(.cols)>*,.shb:not(.cols)>form>*{flex:none}
+  .shb:not(.cols)>form{flex:1 0 auto;display:flex;flex-direction:column}
+  .shb:not(.cols)>.sub:has(+.lab,+.swrow),.shb:not(.cols)>form>.sub:has(+.lab,+.swrow){margin-bottom:0}
+  .shb:not(.cols)>.two:last-child,.shb:not(.cols)>form>.two:last-child,
+  .shb:not(.cols)>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.del:last-child){margin-top:auto}
+  .shb:not(.cols)>:has(+.two:last-child),.shb:not(.cols)>form>:has(+.two:last-child),
+  .shb:not(.cols)>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.del:last-child){margin-bottom:18px}
+  .shb.cols .pbot.tdy{flex:1 0 auto;display:flex;flex-direction:column}
+  .shb.cols .pbot.tdy>*{flex:none}
+  .shb.cols .pbot.tdy>:last-child{margin-top:auto}
+  .shb.cols .pbot.tdy>:nth-last-child(2){margin-bottom:18px}
   .cell{cursor:pointer}
   .cell:not(.sel):not(.fut):hover{box-shadow:inset 0 0 0 1px var(--mute)}
   .tab[aria-selected=true]:hover .ed{background:color-mix(in srgb,var(--bg) 40%,transparent)}
