@@ -203,6 +203,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   `renderToday()`): una fila por objetivo (cuadrado de hoy, nivel, «2/4» de la semana; al pasar el ratón, los 4 niveles
   para marcar hoy sin cambiar de objetivo; tocarla lo lleva a la vista principal), una por proyecto de Repasos (abre su
   tarjeta) y el próximo aviso (mismas reglas que el cron: sin marcar, semana sin cumplir, no hábitos; Repasos solo si queda algo).
+  En Repasos (3.17.7), las estadísticas marcan el alto de la fila, como en los objetivos: «Hoy toca repasar» se estira hasta ellas y los proyectos se reparten el hueco; con 3 o más, rejilla 2×2 (`.rps.g2`) con el nombre corto (`short`, de `NAMES` en `src/repasos.js`); desde 5, se desplaza en su recuadro.
   La columna usa la clase `.hoy` (no `.today`, que es el cuadrado de hoy de la cuadrícula). Las tarjetas ocupan su sitio con el mismo ancho. En escritorio la cuadrícula muestra
   el año entero si caben las 53 semanas con cuadrados de 11 px o más (hueco de 3 px; `layoutGraph()`).
 - Nada de `tabular-nums` en las cifras: en Mona Sans cambia el «1» por uno con aspecto de máquina de escribir.

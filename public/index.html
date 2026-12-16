@@ -108,12 +108,21 @@ h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0;font-weight:800;lette
 @media(min-width:760px){.day{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.stat b{font-size:34px}}
 /* 3.17.7: en escritorio, las estadísticas marcan el alto de la fila también en Repasos (como en los objetivos):
    «Hoy toca repasar» no cuenta para el alto (height:0) y se estira hasta él; las tarjetas de proyecto se reparten
-   lo que queda y, si no caben con 48 px, se desplazan dentro de su recuadro */
+   lo que queda y, si no caben, se desplazan dentro de su recuadro */
 @media (min-width:760px) and (hover:hover) and (pointer:fine){
   .day:has(#rpick:not([hidden])){align-items:stretch}
   #rpick{height:0;min-height:100%;display:flex;flex-direction:column}
   #rpick .rps{flex:1;min-height:0;grid-auto-rows:minmax(48px,1fr);overflow-y:auto}
   #rpick .prj{min-height:0}
+  /* con 3 o más proyectos, rejilla 2×2 (como las estadísticas) con el nombre corto: caben 4 sin desplazar */
+  #rpick .rps.g2{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(44px,1fr)}
+  #rpick .g2 .prj{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:6px 10px 6px 12px}
+  #rpick .g2 .prj b{font-size:15px}
+  #rpick .g2 .prj small{font-size:13px}
+  #rpick .g2 .dots{gap:3px}
+  #rpick .g2 .dots i{width:10px;height:10px;border-radius:3px}
+  #rpick .g2 .chev,#rpick .g2 .ln{display:none}
+  #rpick .g2 .sn{display:inline}
 }
 
 footer{margin-top:10px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px}
@@ -256,6 +265,7 @@ p.lab{margin-top:16px}
 .prj>span:first-child{min-width:0}
 .prj b{display:block;font-weight:600;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prj small{display:block;color:var(--mute);font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prj .sn{display:none}
 .prj small .lt{color:var(--warn)}
 .dots{display:flex;gap:4px}
 .dots i,.pt>i{width:18px;height:18px;border-radius:4px;border:1px solid light-dark(#1f232812,#ffffff0d)}
@@ -898,9 +908,9 @@ function renderRep(g){
   const rows=ps.map(p=>{
     const ag=p.items.filter(x=>!x.extra),n=ag.filter(x=>x.resultado).length,ex=p.items.length-ag.length;
     const sub=(ag.length?`${n} de ${ag.length}`:'Nada hoy')+(ex?` · +${ex} extra`:'')+(p.late?` · ${late(p.late)}`:'');
-    return `<button class="prj" type="button" data-rp="${esc(p.id)}" aria-haspopup="dialog"><span><b>${esc(p.name)}</b><small>${sub}</small></span><span class="dots" aria-hidden="true">${ag.map(x=>`<i class="${resCls(x.resultado)}"></i>`).join('')}</span>${CHEV}</button>`;
+    return `<button class="prj" type="button" data-rp="${esc(p.id)}" aria-haspopup="dialog"><span><b>${p.short&&p.short!==p.name?`<span class="ln">${esc(p.name)}</span><span class="sn">${esc(p.short)}</span>`:esc(p.name)}</b><small>${sub}</small></span><span class="dots" aria-hidden="true">${ag.map(x=>`<i class="${resCls(x.resultado)}"></i>`).join('')}</span>${CHEV}</button>`;
   }).join('');
-  $('rpick').innerHTML=`<div class="dh"><div><h2>Hoy toca repasar</h2><p class="when">Hoy, ${esc(fmt(T))} · ${prev?`${done} de ${prev} hechos`:'nada previsto'}</p></div></div><div class="rps">${rows||'<p class="rpe">Aún no hay puntos. Claude los da de alta desde el chat de cada proyecto.</p>'}</div>`;
+  $('rpick').innerHTML=`<div class="dh"><div><h2>Hoy toca repasar</h2><p class="when">Hoy, ${esc(fmt(T))} · ${prev?`${done} de ${prev} hechos`:'nada previsto'}</p></div></div><div class="rps${ps.length>2?' g2':''}">${rows||'<p class="rpe">Aún no hay puntos. Claude los da de alta desde el chat de cada proyecto.</p>'}</div>`;
   const s=repStreaks(g),sum=k=>ps.reduce((a,p)=>a+(p[k]||0),0);
   $('stats').innerHTML=[[s.cur,s.cur===1?'día de racha':'días de racha',s.cur>0],[s.best,'racha máxima'],[sum('activos'),'puntos activos'],[sum('retirados'),'retirados']]
     .map(([b,l,h])=>`<div class="stat${h?' hot':''}"><b>${b}</b><span>${l}</span></div>`).join('');
