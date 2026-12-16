@@ -280,7 +280,15 @@ a.wide svg{width:18px;height:18px}
 .rlg .sw i{width:12px;height:12px;border-radius:3px}
 .rlg svg{width:16px;height:16px;margin-left:2px}
 .lvl+.lvl{margin-top:10px}
-.lab.avl{margin:16px 2px 0}.lvl.avc{margin-top:8px}.lvl.avc div{padding:9px 14px;align-items:center}.lvl.avc i{margin-top:0}
+.avg{margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:12px}
+.avg>p{display:flex;align-items:center;gap:12px;margin:0 0 10px;color:var(--ink);font-size:16px;font-weight:600;white-space:nowrap}
+.avg .bar{flex:1;display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;background:var(--l0)}
+.avg .bar i{flex:1}.avg .bar i.l4{background:var(--l4)}.avg .bar i.l2{background:var(--l2)}
+.avg>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.avg>div span{display:grid;grid-template-columns:auto 1fr;column-gap:6px;align-items:center}
+.avg>div i{width:10px;height:10px;border-radius:3px}
+.avg>div b{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.avg>div small{grid-column:2;font-size:12px;color:var(--mute)}
 .lvl i.st{display:grid;place-items:center;font-size:24px;font-style:normal;background:transparent}
 .lvl i.bx{display:flex;gap:2px;align-items:flex-end;background:transparent}
 .lvl i.bx span{flex:1;border-radius:2px;background:var(--acc)}
@@ -555,7 +563,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.3';
+const VERSION='3.17.4';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1381,9 +1389,9 @@ function repLegHTML(){
   const bars=[20,35,50,65,82,100].map(h=>`<span style="height:${h}%"></span>`).join('');
   return `<h2 id="shTitle">¿Qué significa cada cosa?</h2><p class="sub">Lo apunta Claude al repasar en el proyecto.</p>
 <div class="lvl">${row('<i class="l0"></i>','Pendiente','Toca hoy y aún no lo has repasado.')}${row('<i class="l3"></i>','Acierto','Sube de caja: vuelve más tarde.')}${row('<i class="l2"></i>','Pista','Se queda en su caja.')}${row('<i class="l1"></i>','Fallo','Vuelve a la caja 1: mañana otra vez.')}</div>
-<div class="lvl">${row('<i class="st star">★</i>','Clave','Necesita 2 aciertos seguidos para subir.')}${row(`<i class="bx" aria-hidden="true">${bars}</i>`,'Caja 1 a 6','Cada día, 3 días, semana, 2 semanas, mes, 2 meses. Un acierto en la 6 lo retira.')}${row('<i class="tx">+1</i>','Extra','Repasado fuera de lo de hoy. Suma al día; solo un fallo lo cambia de caja.')}</div>
-<p class="lab avl">Barra de avance</p><div class="lvl avc">${row('<i class="l4"></i>','Consolidado','Caja 4 o más, o retirado.')}${row('<i class="l2"></i>','Aprendiendo','Cajas 1 a 3.')}${row('<i class="l0"></i>','Por empezar','Altas sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.')}</div>
-<p class="note">En la barra, el color dice cuánto ha subido cada punto, no cómo fue hoy. Avance: cuánto han subido de caja todos los puntos. Todo empezado: cuándo entra el último sin empezar, a tu ritmo; no cuándo estará todo sabido.</p>`;
+<div class="lvl">${row('<i class="st star">★</i>','Clave','Necesita 2 aciertos seguidos para subir.')}${row(`<i class="bx" aria-hidden="true">${bars}</i>`,'Caja 1 a 6','Cada día, 3 días, semana, 2 semanas, mes, 2 meses; luego, retirado.')}${row('<i class="tx">+1</i>','Extra','Repasado fuera de lo de hoy. Suma al día; solo un fallo lo cambia de caja.')}</div>
+<div class="avg" aria-label="Barra de avance"><p>Barra de avance<span class="bar" aria-hidden="true"><i class="l4"></i><i class="l2"></i><i></i></span></p><div>${[['l4','Consolidado','Caja 4 o más'],['l2','Aprendiendo','Cajas 1 a 3'],['l0','Por empezar','Sin repasar']].map(([c,b,t])=>`<span><i class="${c}"></i><b>${b}</b><small>${t}</small></span>`).join('')}</div></div>
+<p class="note">La barra mide cuánto ha subido cada punto, no cómo fue hoy. Todo empezado: cuándo entra el último, a tu ritmo.</p>`;
 }
 // Detalle de un punto (tocar su fila): nombre completo, caja, ★ y cómo va hoy. Volver regresa a la lista.
 function repPtHTML(p,x,go){
