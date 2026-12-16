@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --no-warnings tests/api.test.mjs",
+    "test": "node --no-warnings tests/api.test.mjs && node tools/demo.mjs",
     "icons": "node tools/icons.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "demo": "node tools/demo.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"
