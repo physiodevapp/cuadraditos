@@ -280,6 +280,7 @@ a.wide svg{width:18px;height:18px}
 .rlg .sw i{width:12px;height:12px;border-radius:3px}
 .rlg svg{width:16px;height:16px;margin-left:2px}
 .lvl+.lvl{margin-top:10px}
+.lab.avl{margin:16px 2px 0}.lvl.avc{margin-top:8px}.lvl.avc div{padding:9px 14px;align-items:center}.lvl.avc i{margin-top:0}
 .lvl i.st{display:grid;place-items:center;font-size:24px;font-style:normal;background:transparent}
 .lvl i.bx{display:flex;gap:2px;align-items:flex-end;background:transparent}
 .lvl i.bx span{flex:1;border-radius:2px;background:var(--acc)}
@@ -554,7 +555,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.2';
+const VERSION='3.17.3';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1247,7 +1248,8 @@ function progHTML(p){
   const fijos=(p.fijos||0)+p.retirados,apr=Math.max(0,p.activos-p.nuevos-(p.fijos||0));
   if(!p.activos&&!p.retirados)return `<button type="button" class="cnt" data-x="repList" aria-label="Ver todos los puntos"><span>Sin puntos todavía</span>${CHEV}</button>`;
   const a=(p.avance||0)*100,pc=a>0&&a<1?'<1':a<100&&a>99?'99':Math.round(a);
-  const seg=[[p.nuevos,'l0',p.nuevos===1?'alta':'altas'],[apr,'l2','aprendiendo'],[fijos,'l4',fijos===1?'consolidado':'consolidados']];
+  // 3.17.3: de lo más avanzado a lo pendiente, para que el verde se rellene de izquierda a derecha
+  const seg=[[fijos,'l4',fijos===1?'consolidado':'consolidados'],[apr,'l2','aprendiendo'],[p.nuevos,'l0',p.nuevos===1?'alta':'altas']];
   const fc=[p.late?late(p.late):'',ritLine(p)].filter(Boolean).join(' · ');
   return `<div class="prog"><button type="button" data-x="repList" aria-label="Avance ${pc} %. Ver todos los puntos"><span class="ph"><b>Avance</b><span><em>${pc} %</em>${CHEV}</span></span>
 <span class="bar" aria-hidden="true">${seg.filter(x=>x[0]).map(([n,c])=>`<i class="${c==='l0'?'':c}" style="flex:${n}"></i>`).join('')}</span>
@@ -1380,8 +1382,8 @@ function repLegHTML(){
   return `<h2 id="shTitle">¿Qué significa cada cosa?</h2><p class="sub">Lo apunta Claude al repasar en el proyecto.</p>
 <div class="lvl">${row('<i class="l0"></i>','Pendiente','Toca hoy y aún no lo has repasado.')}${row('<i class="l3"></i>','Acierto','Sube de caja: vuelve más tarde.')}${row('<i class="l2"></i>','Pista','Se queda en su caja.')}${row('<i class="l1"></i>','Fallo','Vuelve a la caja 1: mañana otra vez.')}</div>
 <div class="lvl">${row('<i class="st star">★</i>','Clave','Necesita 2 aciertos seguidos para subir.')}${row(`<i class="bx" aria-hidden="true">${bars}</i>`,'Caja 1 a 6','Cada día, 3 días, semana, 2 semanas, mes, 2 meses. Un acierto en la 6 lo retira.')}${row('<i class="tx">+1</i>','Extra','Repasado fuera de lo de hoy. Suma al día; solo un fallo lo cambia de caja.')}</div>
-<p class="note">Por dar de alta: puntos sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.</p>
-<p class="note">Avance: cuánto han subido de caja todos los puntos. Consolidado: caja 4 o más, o retirado. Todo empezado: cuándo entra el último sin empezar, a tu ritmo; no cuándo estará todo sabido.</p>`;
+<p class="lab avl">Barra de avance</p><div class="lvl avc">${row('<i class="l4"></i>','Consolidado','Caja 4 o más, o retirado.')}${row('<i class="l2"></i>','Aprendiendo','Cajas 1 a 3.')}${row('<i class="l0"></i>','Por empezar','Altas sin ningún repaso. Entran poco a poco, en los huecos libres de cada día.')}</div>
+<p class="note">En la barra, el color dice cuánto ha subido cada punto, no cómo fue hoy. Avance: cuánto han subido de caja todos los puntos. Todo empezado: cuándo entra el último sin empezar, a tu ritmo; no cuándo estará todo sabido.</p>`;
 }
 // Detalle de un punto (tocar su fila): nombre completo, caja, ★ y cómo va hoy. Volver regresa a la lista.
 function repPtHTML(p,x,go){
