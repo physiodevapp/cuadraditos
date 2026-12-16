@@ -1,5 +1,5 @@
 // Service worker de Cuadraditos: abre rápido sin red y enseña los recordatorios.
-const CACHE = 'cuadraditos-v3.17.4';
+const CACHE = 'cuadraditos-v3.17.5';
 const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-badge.png'];
 
 self.addEventListener('install', (e) => {
