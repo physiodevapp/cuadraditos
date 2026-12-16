@@ -6,7 +6,7 @@ import { evaluate, monday, weekTarget } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText, searchPoints } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE } from './repasos.js';
 
-const APP_VERSION = '3.17.0';
+const APP_VERSION = '3.17.1';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -141,8 +141,9 @@ async function api(req, env, url, owner) {
     return json(await repLista(env, madridNow().date, p, aj));
   }
 
-  // Buscar por tema en «Lo que viene» (✨): la IA ordena los puntos relacionados con la búsqueda y se proponen
-  // 3 extra: los más relacionados que se pueden pedir (atrasados y altas que no son de hoy). Retirados, no.
+  // Buscar por tema en «Lo que viene» (✨): la IA ordena los puntos relacionados con la búsqueda y propone hasta
+  // 3 extra que se refuercen entre sí, entre los que se pueden pedir (atrasados, y altas y programados que no son de
+  // hoy); si propone menos, se completan con los más relacionados que se puedan pedir. Retirados, no.
   if (path === '/api/repasos/buscar' && m === 'POST') {
     const aj = await readAjustes(env);
     if (aj.dueno !== owner) return fail('No encontrado', 404);
@@ -155,10 +156,13 @@ async function api(req, env, url, owner) {
     const cand = [...L.late.map((x) => ({ ...x, g: 'late' })), ...L.altas.map((x) => ({ ...x, g: 'altas' })), ...L.prox.map((x) => ({ ...x, g: 'prox' }))].slice(0, 400);
     if (!cand.length) return json({ tema: '', ids: [], sugeridos: [] });
     try {
-      const { tema, ids } = await searchPoints(env, { q, puntos: cand.map((x) => ({ id: String(x.id), titulo: String(x.titulo).slice(0, 120), bloque: String(x.bloque).slice(0, 60) })) });
+      const pide = (x) => x.g === 'late' || !x.hoy;
+      const { tema, ids, extra } = await searchPoints(env, { q, puntos: cand.map((x) => ({ id: String(x.id), titulo: String(x.titulo).slice(0, 120), bloque: String(x.bloque).slice(0, 60), se_puede_pedir: pide(x) })) });
       const byId = new Map(cand.map((x) => [String(x.id), x]));
-      const sugeridos = ids.filter((id) => { const x = byId.get(id); return x.g === 'late' || (x.g === 'altas' && !x.hoy); }).slice(0, 3);
-      return json({ tema, ids, sugeridos });
+      const sugeridos = [...extra];
+      for (const id of ids) if (sugeridos.length < 3 && pide(byId.get(id)) && !sugeridos.includes(id)) sugeridos.push(id);
+      // Los propuestos salen siempre en la lista, aunque la IA no los pusiera entre los relacionados
+      return json({ tema, ids: [...ids, ...sugeridos.filter((id) => !ids.includes(id))], sugeridos });
     } catch (e) { console.log('No se pudo buscar', String(e)); return fail('No se pudo buscar ahora', 502); }
   }
 

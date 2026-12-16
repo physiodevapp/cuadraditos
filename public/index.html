@@ -544,7 +544,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.17.0';
+const VERSION='3.17.1';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1414,13 +1414,16 @@ const GRP=[['late','Atrasados','atrasado','atrasados'],['altas','Siguientes alta
 // Grupo elegido: el que se tocó o, si no, el primero que tenga algo
 const curGrp=L=>{const ok=GRP.filter(([g])=>L[g].length).map(([g])=>g);return ok.includes(SH.lg)?SH.lg:ok[0]||'late'};
 // Se pueden elegir para pedirlos como extra: los atrasados y las altas que no están en la agenda de hoy
-const pickable=(x,g)=>g==='late'||(g==='altas'&&!x.hoy);
-// Elegidos que siguen en la lista, en su orden (atrasados y luego altas)
-function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas'].flatMap(g=>L[g].filter(x=>pickable(x,g)&&s.has(x.id))):[]}
+// 3.17.1: también los programados (adelantarlos como extra: solo un fallo los cambia de caja). Lo de hoy no: ya toca.
+const pickable=(x,g)=>g==='late'||((g==='altas'||g==='prox')&&!x.hoy);
+// Elegidos que siguen en la lista, en su orden (atrasados, altas y programados)
+function picked(L){const s=new Set(SH.pick||[]);return L?['late','altas','prox'].flatMap(g=>L[g].filter(x=>pickable(x,g)&&s.has(x.id))):[]}
 // Botones de abajo: con algo elegido, «Pedir estos N»; si no, «Pedir 3 extra» (si hay algo que adelantar)
 function listBot(p,go){
   const L=LISTS[p.id];if(!L||!p.url)return go;
   const ch=picked(L);
+  // 3.17.1: buscando y sin nada marcado, nada de «Pedir 3 extra» (los elegiría Claude, sin tener en cuenta la búsqueda)
+  if((SH.q||'').trim()&&!ch.length)return pendHoy(p)?`<a class="ok wide" ${claudeLink(p.url)}>Repasar${EXT}</a>`:'';
   const xl=ch.length?pickLink(p.url,ch):(L.late.length||L.altas.some(x=>!x.hoy))&&extraLink(p.url);
   if(!xl)return go;
   const lab=ch.length===1?'Pedir este':ch.length?`Pedir estos ${ch.length}`:'Pedir 3 extra';
@@ -1455,7 +1458,11 @@ function searchHits(L,q){
 }
 function searchInfo(L,q){
   const n=searchHits(L,q).length;
-  if(SH.ai&&SH.ai.q===q)return n?`✨ Relacionados con <b>${esc(SH.ai.tema||q)}</b> · ${n}`:`✨ Nada relacionado con «${esc(q)}»`;
+  if(SH.ai&&SH.ai.q===q){
+    if(!n)return `✨ Nada relacionado con «${esc(q)}»`;
+    const free=searchHits(L,q).some(({x,g})=>pickable(x,g));
+    return `✨ <b>${esc(SH.ai.tema||q)}</b> · ${n} ${n===1?'relacionado':'relacionados'}${free?'':' · ya están en lo de hoy'}`;
+  }
   return n?`${n} ${n===1?'punto':'puntos'}${AIOK?' · ✨ Por tema busca también lo relacionado':''}`:`Nada con «${esc(q)}»${AIOK?'. Prueba ✨ Por tema':''}`;
 }
 // Filas de la lista: las del grupo elegido o, buscando, los resultados (con su grupo delante del bloque)
