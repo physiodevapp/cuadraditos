@@ -66,8 +66,9 @@ app en español de España, 24 h).
   «Lo que viene» (`GET /api/repasos/lista?p=`, `repLista()`, se pide al abrirla): todos los puntos en el orden de la agenda,
   un grupo cada vez con pestañas fijas arriba (Atrasados, Siguientes altas numeradas, Programados por fecha, Retirados;
   solo los que tienen algo; «Hoy» si están en la agenda de hoy), con un buscador encima (3.17.0): «Buscar punto…» filtra al escribir por título y bloque (sin tildes ni
-  mayúsculas, todas las palabras; `searchHits()`), oculta las pestañas y muestra los resultados de todos los grupos con el
-  grupo delante del bloque («Por empezar · Hombro · Filtro 3»), y «✨ Por tema» (o Intro) pide a la IA los relacionados
+  mayúsculas, todas las palabras; `searchHits()`), y las pestañas pasan a filtrar los resultados (3.17.2: «Todos N» y solo las secciones con alguno, con su número y ✨ si hay
+  sugeridos; `stabsHTML()`, `SH.sg`); «Todos» los agrupa por sección con un título («Atrasados · 1») y dentro van por relevancia; la última
+  búsqueda ✨ (`SH.ai`) se guarda al borrar o cambiar el texto y un chip «✨ tema · N ›» bajo el buscador la recupera sin volver a llamar a la IA, y «✨ Por tema» (o Intro) pide a la IA los relacionados
   (`POST /api/repasos/buscar` `{p, q}` → `{tema, ids, sugeridos}`; `searchPoints()` en `src/ai.js`; solo se envían la búsqueda
   y el id, título, bloque y `se_puede_pedir` de los activos; hasta 20 en orden de relación; `sugeridos` (3.17.1): hasta 3 que
   la IA elige para repasar juntos porque se refuerzan entre sí (`extra`), completados con los más relacionados que se
@@ -93,7 +94,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.1»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.17.2`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.17.2»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
