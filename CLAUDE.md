@@ -91,7 +91,7 @@ app en español de España, 24 h).
   bloques, hasta 20 títulos y los nombres de los demás), Nombre corto y Enlace al proyecto de Claude, Cancelar | Guardar
   (`PATCH /api/repasos` con `{proyecto:{p, nombre, corto, url}}`). Ni el nombre ni el corto pueden coincidir con el nombre o el
   corto de otro proyecto (sin tildes, mayúsculas ni puntuación, `normName()`): la app lo avisa y el Worker responde 409
-  `{choca}`. Un proyecto sin nombre o sin enlace (`prjTodo()`) lleva «Complétalo» en su tarjeta y, en su hoja, «Completa
+  `{choca}`. Los títulos «· hoy», «· ritmo» y «· todo» usan el nombre corto (3.18.2), para que quepan en una línea en el móvil. Un proyecto sin nombre o sin enlace (`prjTodo()`) lleva «Complétalo» en su tarjeta y, en su hoja, «Completa
   el proyecto ›», que abre su pantalla (volver regresa a la hoja del proyecto).
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
@@ -104,7 +104,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.1»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.2`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.2»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 

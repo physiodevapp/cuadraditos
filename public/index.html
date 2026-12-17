@@ -622,7 +622,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.18.1';
+const VERSION='3.18.2';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1316,7 +1316,7 @@ function repHTML(){
   const d=new Date();
   const next=p.next.map(n=>{d.setDate(d.getDate()+1);return `<div${n?'':' class="z"'}><b>${n}</b><span>${DS[d.getDay()]}</span></div>`}).join('');
   const fix=prjTodo(p)?`<button type="button" class="swrow cmpl" data-x="prjFix" aria-haspopup="dialog"><span>Completa el proyecto<small>${esc(prjMiss(p))}</small></span>${CHEV}</button>`:'';
-  return `<div class="pfix"><div class="ttl"><h2 id="shTitle">${esc(p.name)} · hoy</h2>${fix?'':'<button type="button" class="edb" data-x="prjFix" aria-haspopup="dialog">Editar</button>'}</div><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>${fix}</div>
+  return `<div class="pfix"><div class="ttl"><h2 id="shTitle">${esc(p.short||p.name)} · hoy</h2>${fix?'':'<button type="button" class="edb" data-x="prjFix" aria-haspopup="dialog">Editar</button>'}</div><p class="sub">Lo pregunta Claude al abrir el proyecto.</p>${fix}</div>
 ${p.items.length?`<div class="plist tdy">${p.items.map(it).join('')}</div><div class="pbot tdy"><div class="rlg"><button type="button" data-x="repLeg" aria-haspopup="dialog" aria-label="Qué significa cada cosa">Fallo<span class="sw"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>Acierto${INFO}</button></div>`:'<div class="pbot tdy"><p class="rpe" style="margin-top:14px">Hoy no toca nada en este proyecto.</p>'}
 <p class="lab2">Próximos días</p><div class="next">${next}</div>
 ${progHTML(p)}${go}</div>`;
@@ -1388,7 +1388,7 @@ function ritHTML(p){
     return `<i class="${hoy?'hy':''}${n?'':' z'}" style="height:${n?Math.max(8,n/mx*100):6}%"></i>`}).join('');
   const dl=deltaTxt(e,true);
   const lim=p.limite?(d=>`${DIA[d.getDay()]} ${d.getDate()} de ${MESL[d.getMonth()]}`)(parse(p.limite)):'';
-  return `<h2 id="shTitle">${esc(p.name)} · ritmo</h2>
+  return `<h2 id="shTitle">${esc(p.short||p.name)} · ritmo</h2>
 <div class="rbig">${big}</div><p class="rsub">${sub}</p>${g?.extra?`<p class="rdl up">Con ${g.extra} extra al día, llegas</p>`:dl?`<p class="rdl${e.delta>0?' up':''}">${dl}</p>`:''}
 <div class="rbars" aria-hidden="true">${bars}</div><div class="rbl"><span>hace 2 semanas</span><span>hoy</span></div>
 <p class="rnum">${r?.hoy!=null?`${rateTxt(r.hoy)} al día`:`${S.rep?.ajustes?.altas||0} al día <span>(lo previsto)</span>`} <span>· ${nd(p.nuevos,'por empezar','por empezar')}</span></p>
@@ -1525,7 +1525,7 @@ function listBot(p,go){
 function listHTML(p,go){
   const L=LISTS[p.id];
   const canPick=p.url&&L&&(L.late.length||L.altas.some(x=>!x.hoy));
-  const head=`<h2 id="shTitle">${DESK.matches?'Lo que viene':`${esc(p.name)} · todo`}</h2><p class="sub">En el orden en que irán saliendo. ${canPick?'Marca los que quieras pedir como extra.':'Para adelantar los primeros, pide extra en Claude.'}</p>`;
+  const head=`<h2 id="shTitle">${DESK.matches?'Lo que viene':`${esc(p.short||p.name)} · todo`}</h2><p class="sub">En el orden en que irán saliendo. ${canPick?'Marca los que quieras pedir como extra.':'Para adelantar los primeros, pide extra en Claude.'}</p>`;
   if(!L)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Cargando…</p></div><div class="pbot">${go}</div>`;
   const gs=GRP.filter(([g])=>L[g].length),cur=curGrp(L);
   if(!gs.length)return `<div class="pfix">${head}<p class="rpe" style="margin-top:14px">Aún no hay puntos en este proyecto.</p></div><div class="pbot">${go}</div>`;
