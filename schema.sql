@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS goals (
   sort INTEGER NOT NULL DEFAULT 0,
   deleted_at INTEGER,
   per_week INTEGER NOT NULL DEFAULT 7,  -- días por semana (1–7), los que se quiera
+  rest INTEGER NOT NULL DEFAULT 0,      -- días de descanso, sin aviso: bit 0 = lunes … bit 6 = domingo (como mucho 7 − per_week)
   habit_since TEXT,                     -- fecha en que pasó a hábito; NULL = objetivo
   usual TEXT,                           -- plan B: forma habitual (p. ej. «bici»)
   alts TEXT                             -- plan B: alternativas que también valen (JSON, máx. 4)

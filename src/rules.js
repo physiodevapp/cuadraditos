@@ -24,24 +24,35 @@ export const addDays = (k, n) => new Date(T(k) + n * 864e5).toISOString().slice(
 export const daysBetween = (a, b) => Math.round((T(b) - T(a)) / 864e5);
 export const monday = (k) => addDays(k, -((new Date(T(k)).getUTCDay() + 6) % 7));
 
+// Días de descanso: máscara de 7 bits (bit 0 = lunes … bit 6 = domingo). Esos días no se avisa;
+// si se marca, cuenta igual. Caben como mucho 7 − N (con 5 por semana, 2), así que una semana
+// entera siempre pide N; solo cambia lo que pide la primera, si se empezó a mitad.
+export const restOn = (rest, k) => ((rest || 0) >> ((new Date(T(k)).getUTCDay() + 6) % 7) & 1) === 1;
+export const restCount = (rest) => { let n = 0; for (let i = 0; i < 7; i++) n += ((rest || 0) >> i) & 1; return n; };
+export const validRest = (rest, perWeek) => Number.isInteger(rest) && rest >= 0 && rest <= 127 && restCount(rest) <= 7 - perWeek;
+
 // Una semana (que empieza el lunes w): días hechos y días esperados.
-// Esperados = N por semana, o menos si el objetivo se creó a mitad de semana.
+// Esperados = N por semana, o menos si el objetivo se creó a mitad de semana
+// (contando solo los días que no son de descanso).
 export function week(g, w) {
   let done = 0, avail = 0;
   for (let i = 0; i < 7; i++) {
     const k = addDays(w, i);
     if (k < g.created) continue;
-    avail++;
+    if (!restOn(g.rest, k)) avail++;
     if (g.days[k] > 0) done++;
   }
   return { done, exp: Math.min(g.per_week, avail) };
 }
 
 // Días que pide la semana de «day»: N, o menos si el objetivo empezó a mitad de semana
-// (empezado en sábado con 3 por semana: esa semana pide 2). Lo usan los recordatorios.
-export function weekTarget(perWeek, created, day) {
-  const m = monday(day), start = created > m ? created : m;
-  return Math.min(perWeek, 7 - daysBetween(m, start));
+// (empezado en sábado con 3 por semana: esa semana pide 2; si además descansa el fin de semana, 0).
+// Lo usan los recordatorios.
+export function weekTarget(perWeek, created, day, rest = 0) {
+  const m = monday(day);
+  let avail = 0;
+  for (let i = 0; i < 7; i++) { const k = addDays(m, i); if (k >= created && !restOn(rest, k)) avail++; }
+  return Math.min(perWeek, avail);
 }
 
 // Porcentaje cumplido en las últimas n semanas completas, más la actual si ya está cumplida

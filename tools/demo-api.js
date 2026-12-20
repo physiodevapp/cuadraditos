@@ -1,7 +1,7 @@
 // API simulada para la demo pública (edugamboa.com/cuadraditos/). La inserta tools/demo.mjs antes del script de la
 // app, junto con src/rules.js, y responde a fetch('/api/...') en el propio navegador: sin Worker, sin Access, sin D1
 // y sin IA. Los datos son de ejemplo, se generan respecto a hoy y se guardan solo en este navegador (?reset los borra).
-// `evaluate` y `addDays` vienen de src/rules.js (las mismas reglas de constancia que el Worker).
+// `evaluate`, `addDays` y `validRest` vienen de src/rules.js (las mismas reglas de constancia que el Worker).
 (function () {
   const KEY = 'cd.demo.db';
   const q = new URLSearchParams(location.search);
@@ -21,7 +21,7 @@
     const today = madridNow().date, r = rng(7);
     const goals = [
       { id: 'demo1', name: 'Caminar 30 minutos', created: addDays(today, -150), reminder: '19:30', per_week: 7, usual: 'Caminar', alts: ['Bici estática', 'Subir escaleras'], p: 0.88 },
-      { id: 'demo2', name: 'Leer', created: addDays(today, -60), reminder: '22:00', per_week: 5, usual: null, alts: [], p: 0.75 },
+      { id: 'demo2', name: 'Leer', created: addDays(today, -60), reminder: '22:00', per_week: 5, rest: 96, usual: null, alts: [], p: 0.75 },
       { id: 'demo3', name: 'Ejercicios de fuerza', created: addDays(today, -40), reminder: null, per_week: 3, usual: 'Gimnasio', alts: ['Bandas elásticas en casa'], p: 0.5 },
     ];
     const days = {}, hows = {};
@@ -54,7 +54,7 @@
   function state() {
     const today = madridNow().date;
     const goals = db.goals.filter((g) => !g.deleted_at).map((g) => ({
-      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, habit_since: g.habit_since,
+      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, rest: g.rest || 0, habit_since: g.habit_since,
       usual: g.usual, alts: g.alts.slice(), days: { ...(db.days[g.id] || {}) }, hows: { ...(db.hows[g.id] || {}) },
     }));
     const ev = evaluate(goals, db.acc, today);
@@ -86,12 +86,14 @@
       const name = String(b?.name || '').trim().slice(0, 60);
       if (!name) return fail('Falta el nombre');
       const perWeek = b?.per_week ?? 7;
+      const rest = b?.rest ?? 0;
+      if (!validRest(rest, perWeek)) return fail('Días de descanso no válidos');
       const alts = cleanAlts(b?.alts ?? []);
       if (!alts) return fail('Como mucho 4 alternativas');
       const { plan } = state();
       const NO_ADD = { cap: 'Has llegado al máximo de objetivos y hábitos', risk: 'Primero recupera el ritmo de tus objetivos', slots: 'No te quedan huecos libres' };
       if (!plan.canAdd) return ok({ error: NO_ADD[plan.reason], plan }, 409);
-      const g = { id: 'g' + Math.random().toString(36).slice(2, 14), name, created: madridNow().date, reminder: null, per_week: perWeek, habit_since: null, usual: short(b?.usual) || null, alts, deleted_at: null };
+      const g = { id: 'g' + Math.random().toString(36).slice(2, 14), name, created: madridNow().date, reminder: null, per_week: perWeek, rest, habit_since: null, usual: short(b?.usual) || null, alts, deleted_at: null };
       db.goals.push(g); db.days[g.id] = {}; db.hows[g.id] = {}; save();
       return ok({ ...g, days: {}, hows: {} }, 201);
     }
@@ -104,10 +106,12 @@
       if (method === 'DELETE') { g.deleted_at = Date.now(); save(); return ok({ ok: true }); }
       if (method === 'PATCH') {
         b = b || {};
+        if (('rest' in b || 'per_week' in b) && !validRest('rest' in b ? b.rest : g.rest || 0, 'per_week' in b ? b.per_week : g.per_week)) return fail('Días de descanso no válidos');
         if ('name' in b) { const n = String(b.name || '').trim().slice(0, 60); if (!n) return fail('Falta el nombre'); g.name = n; }
         if ('usual' in b) g.usual = short(b.usual) || null;
         if ('alts' in b) { const a = cleanAlts(b.alts); if (!a) return fail('Como mucho 4 alternativas'); g.alts = a; }
         if ('per_week' in b) g.per_week = b.per_week;
+        if ('rest' in b) g.rest = b.rest;
         if ('reminder' in b) g.reminder = b.reminder;
         save();
         return ok({ ok: true });

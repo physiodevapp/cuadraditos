@@ -135,6 +135,21 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(weekTarget(3, '2026-12-06', '2026-12-06'), 1, 'empezado en domingo: 1');
   assert.equal(weekTarget(2, '2026-12-03', '2026-12-04'), 2, 'jueves: quedan 4 días, pide los 2');
   assert.equal(weekTarget(3, '2026-01-01', '2026-12-04'), 3);
+  // Días de descanso (bit 0 = lunes … bit 6 = domingo): esos días no cuentan para lo que pide la primera semana
+  const { restOn, restCount, validRest, week } = await import(ROOT + 'src/rules.js');
+  const SD = 0b1100000; // sábado y domingo
+  assert.ok(restOn(SD, '2026-12-05') && restOn(SD, '2026-12-06') && !restOn(SD, '2026-12-04'));
+  assert.ok(restOn(1, '2026-11-30'), 'bit 0 = lunes');
+  assert.equal(restCount(SD), 2);
+  assert.ok(validRest(SD, 5)); assert.ok(!validRest(SD, 6), 'con 6 días solo cabe 1');
+  assert.ok(validRest(0, 7)); assert.ok(!validRest(1, 7)); assert.ok(!validRest(128, 1)); assert.ok(!validRest(1.5, 3)); assert.ok(!validRest('1', 3));
+  assert.equal(weekTarget(3, '2026-12-05', '2026-12-05', SD), 0, 'empezado en sábado y descansa el fin de semana: 0');
+  assert.equal(weekTarget(5, '2026-12-03', '2026-12-04', SD), 2, 'jueves con 5: quedan jueves y viernes');
+  assert.equal(weekTarget(5, '2026-01-01', '2026-12-04', SD), 5, 'una semana entera pide siempre N');
+  // week(): un día de descanso marcado cuenta como hecho, pero no suma a lo que se pide
+  const wr = { created: '2026-12-03', per_week: 5, rest: SD, days: { '2026-12-03': 3, '2026-12-05': 3 } };
+  assert.deepEqual(week(wr, '2026-11-30'), { done: 2, exp: 2 });
+  assert.deepEqual(week({ ...wr, created: '2026-01-01' }, '2026-11-30'), { done: 2, exp: 5 });
   // Diario, 70 días todos hechos: pasa a hábito
   const d70 = mk('a', 70, 7, () => true);
   assert.ok(habitReady(d70, T));
@@ -179,10 +194,31 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 0 })).status, 400);
   assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 2 })).status, 200);
   assert.equal((await call('GET', '/api/state')).j.goals.find((x) => x.id === bici.id).per_week, 2);
+  // Días de descanso: como mucho 7 − N, comprobados junto con los días por semana
+  assert.equal((await call('GET', '/api/state')).j.goals.find((x) => x.id === bici.id).rest, 0);
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { rest: 0b111111 })).status, 400, 'con 2 días caben 5');
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { rest: 200 })).status, 400);
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { rest: 0b11111 })).status, 200);
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 3 })).status, 400, 'subir días sin quitar descansos');
+  assert.equal((await call('GET', '/api/state')).j.goals.find((x) => x.id === bici.id).per_week, 2, 'nada cambia si no vale');
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 6, rest: 0b1000000 })).status, 200);
+  r = await call('GET', '/api/state'); const bs = r.j.goals.find((x) => x.id === bici.id);
+  assert.equal(bs.per_week, 6); assert.equal(bs.rest, 64);
+  assert.equal((await call('PATCH', '/api/goals/' + bici.id, { per_week: 2, rest: 0 })).status, 200);
+  assert.equal((await call('POST', '/api/goals', { name: 'Nadar', per_week: 6, rest: 3 })).status, 400);
   // Recordatorio de un objetivo de 2 días por semana: avisa si no se ha llegado a 2 esta semana
   sql.prepare('UPDATE goals SET reminder = ?, last_reminded = NULL WHERE id = ?').run(now.hm, bici.id);
   sql.prepare('UPDATE goals SET reminder = NULL WHERE id <> ?').run(bici.id);
   let n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0 + 1);
+  // Hoy es su día de descanso: no avisa (ni gasta el aviso del día)
+  const { restOn: rOn } = await import(ROOT + 'src/rules.js');
+  const todayBit = [0, 1, 2, 3, 4, 5, 6].map((i) => 1 << i).find((b) => rOn(b, today));
+  sql.prepare('UPDATE goals SET rest = ?, last_reminded = NULL WHERE id = ?').run(todayBit, bici.id);
+  n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0, 'día de descanso: sin aviso');
+  assert.equal(sql.prepare('SELECT last_reminded FROM goals WHERE id = ?').get(bici.id).last_reminded, null);
+  sql.prepare('UPDATE goals SET rest = ?, last_reminded = NULL WHERE id = ?').run(todayBit === 1 ? 2 : 1, bici.id);
+  n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0 + 1, 'otro día de descanso: avisa');
+  sql.prepare('UPDATE goals SET rest = 0 WHERE id = ?').run(bici.id);
   // Semana ya cumplida (dos días marcados antes de hoy): no avisa
   const { monday, addDays } = await import(ROOT + 'src/rules.js');
   const mon = monday(today);
