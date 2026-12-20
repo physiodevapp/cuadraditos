@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.20.0 | — | Días de descanso en Repasos, para los dos proyectos a la vez (hasta 3): sin agenda ni aviso, la racha no se rompe y lo que tocaba pasa al siguiente día. «Próximos días» y «Todo empezado» se los saltan |
 | 3.19.0 | — | Días de descanso en cada objetivo de menos de 7 días por semana: esos días no avisa (se pueden marcar igual). Caben como mucho 7 − N; si se suben los días y ya no caben, se elige cuáles quitar. En la pantalla principal, «Día de descanso» bajo «¿Cómo ha ido hoy?» |
 | 3.18.2 | — | Los títulos «· hoy», «· ritmo» y «· todo» de cada proyecto usan el nombre corto, para que quepan en una línea en el móvil |
 | 3.18.1 | — | El «⋯» del chip activo se ve como botón (y en escritorio dice qué abre al pasar el ratón); «Editar» en la hoja de cada proyecto; «Proyectos ›» arriba en los ajustes de Repasos; Cancelar \| Guardar siempre a la vista si la hoja no cabe; en escritorio, el botón de abajo siempre al pie del panel, a la misma altura |
