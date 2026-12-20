@@ -444,10 +444,36 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal((await call('PATCH', '/api/repasos', { max: 0 })).status, 400);
   assert.equal((await call('PATCH', '/api/repasos', { altas: 1.5 })).status, 400);
   assert.equal((await call('PATCH', '/api/repasos', { hora: '10:30', max: 4, altas: 2 })).status, 200);
-  assert.deepEqual((await call('GET', '/api/state')).j.repasos.ajustes, { hora: '10:30', max: 4, altas: 2 });
+  assert.deepEqual((await call('GET', '/api/state')).j.repasos.ajustes, { hora: '10:30', max: 4, altas: 2, descanso: 0 });
   assert.equal((await call('PATCH', '/api/repasos', { hora: null })).status, 200);
   assert.equal((await call('GET', '/api/state')).j.repasos.ajustes.hora, null, 'sin aviso');
   assert.equal((await call('PATCH', '/api/repasos', { max: 3 }, 'otra@x.com')).status, 404);
+  // Días de descanso (los dos proyectos a la vez, como mucho 3): ni agenda ni aviso; lo que tocaba pasa al siguiente día
+  {
+    const { restOn } = await import(ROOT + 'src/rules.js');
+    const bit = [0, 1, 2, 3, 4, 5, 6].map((i) => 1 << i).find((b) => restOn(b, T));
+    for (const bad of [0b1111, 128, -1, '1', 1.5]) assert.equal((await call('PATCH', '/api/repasos', { descanso: bad })).status, 400, 'descanso ' + bad);
+    sql.prepare("INSERT OR IGNORE INTO agenda (fecha, punto_id) VALUES (?, 'o4')").run(T);
+    const hechos = new Set(sql.prepare('SELECT punto_id FROM repasos WHERE fecha = ?').all(T).map((x) => x.punto_id));
+    const antes = ag(T);
+    assert.ok(antes.some((id) => !hechos.has(id)), 'hay algo de hoy sin repasar');
+    assert.equal((await call('PATCH', '/api/repasos', { descanso: bit })).status, 200);
+    assert.deepEqual(ag(T), antes.filter((id) => hechos.has(id)), 'hoy pasa a descanso: se quita lo que no se ha repasado');
+    let s = (await call('GET', '/api/state')).j.repasos;
+    assert.equal(s.ajustes.descanso, bit);
+    assert.ok(s.projects.every((p) => p.next[6] === 0), 'dentro de 7 días también descansa');
+    sql.prepare("DELETE FROM ajustes WHERE clave = 'agenda_generada'").run();
+    await call('GET', '/api/state'); assert.deepEqual(ag(T), antes.filter((id) => hechos.has(id)), 'un día de descanso no genera agenda');
+    sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('hora_aviso', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(now.hm);
+    sql.prepare("DELETE FROM ajustes WHERE clave = 'aviso_enviado'").run();
+    const p0 = pushes.length; await runCron(); assert.equal(pushes.length, p0, 'día de descanso: sin aviso de repasos');
+    // Deja de ser de descanso: la agenda de hoy vuelve
+    assert.equal((await call('PATCH', '/api/repasos', { descanso: bit === 1 ? 2 : 1, hora: null })).status, 200);
+    assert.ok(ag(T).length > antes.filter((id) => hechos.has(id)).length, 'se vuelve a generar la agenda de hoy');
+    s = (await call('GET', '/api/state')).j.repasos;
+    assert.ok(s.projects.some((p) => p.next.some((n) => n > 0)));
+    assert.equal((await call('PATCH', '/api/repasos', { descanso: 0 })).status, 200);
+  }
   // Altas: por orden de `proximo` aunque sea futuro (solo ordena) y antes que la ★
   await call('PATCH', '/api/repasos', { altas: 1 });
   P('x1', 'prueba', addDays(T, 10), 1); P('x2', 'prueba', addDays(T, 2));

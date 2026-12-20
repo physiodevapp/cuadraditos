@@ -2,11 +2,11 @@
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
-import { evaluate, monday, weekTarget, validRest } from './rules.js';
+import { evaluate, monday, weekTarget, validRest, restOn } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText, searchPoints, suggestProjectName } from './ai.js';
-import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
+import { readAjustes, setAjuste, repState, repCron, repLista, genAgenda, validRepRest, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
 
-const APP_VERSION = '3.19.0';
+const APP_VERSION = '3.20.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -195,6 +195,7 @@ async function api(req, env, url, owner) {
     if ('hora' in b && b.hora !== null && b.hora !== '' && !HM_RE.test(b.hora)) return fail('Hora no válida');
     if ('max' in b && !int(b.max, 1, 9)) return fail('Máximo no válido');
     if ('altas' in b && !int(b.altas, 0, 9)) return fail('Altas no válidas');
+    if ('descanso' in b && !validRepRest(b.descanso)) return fail('Días de descanso no válidos');
     // Fecha límite de un proyecto: { p, fecha } (AAAA-MM-DD, posterior a hoy) o fecha null para quitarla
     if ('limite' in b) {
       const l = b.limite || {};
@@ -231,6 +232,17 @@ async function api(req, env, url, owner) {
     }
     if ('max' in b) await setAjuste(env, 'max_por_proyecto', b.max);
     if ('altas' in b) await setAjuste(env, 'altas_por_dia', b.altas);
+    if ('descanso' in b) {
+      await setAjuste(env, 'descanso', b.descanso);
+      // Si hoy pasa a ser de descanso, se quita de la agenda de hoy lo que aún no se ha repasado; si deja de serlo,
+      // se genera la de hoy (INSERT OR IGNORE: no duplica)
+      const today = madridNow().date;
+      if (restOn(b.descanso, today)) {
+        await env.DB.prepare('DELETE FROM agenda WHERE fecha = ?1 AND NOT EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = agenda.punto_id AND r.fecha = ?1)').bind(today).run();
+      } else if (restOn(aj.descanso, today)) {
+        await genAgenda(env, today, { ...(await readAjustes(env)), descanso: b.descanso });
+      }
+    }
     if ('limite' in b) await setAjuste(env, 'limite_' + b.limite.p, b.limite.fecha || '');
     return json({ ok: true });
   }

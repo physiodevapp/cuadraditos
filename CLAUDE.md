@@ -99,6 +99,16 @@ app en español de España, 24 h).
   corto de otro proyecto (sin tildes, mayúsculas ni puntuación, `normName()`): la app lo avisa y el Worker responde 409
   `{choca}`. Los títulos «· hoy», «· ritmo» y «· todo» usan el nombre corto (3.18.2), para que quepan en una línea en el móvil. Un proyecto sin nombre o sin enlace (`prjTodo()`) lleva «Complétalo» en su tarjeta y, en su hoja, «Completa
   el proyecto ›», que abre su pantalla (volver regresa a la hoja del proyecto).
+  **Días de descanso** (3.20.0): `ajustes.descanso`, máscara de 7 bits como la de los objetivos, para los dos proyectos a la vez
+  y como mucho 3 (`REP_REST_MAX`, `validRepRest()`; `PATCH /api/repasos` con `{descanso}`, 400 si no vale). Esos días `genAgenda`
+  no genera nada (nada previsto: borde discontinuo, no rompe la racha), el cron no avisa y lo que tocaba entra el siguiente día
+  de repaso, primero lo más antiguo (lo que no quepa en el máximo queda atrasado, como siempre). Si hoy pasa a ser de descanso,
+  se quita de la agenda de hoy lo que aún no se ha repasado; si deja de serlo, se genera. Los extra cuentan como De más.
+  «Próximos días» los pone a 0 (en la app, «–» con borde discontinuo, `.next .rs`) y arrastra lo que vence a los siguientes;
+  `ultimaAlta` también se los salta. En la app (`repRest()`), «Todo empezado» cuenta solo días de repaso (`addWork()`; el ritmo
+  ya es por día con algo previsto) y «N extra al día y llegas», solo los días de repaso hasta la fecha (`workTo()`). La fila
+  «Días de descanso ›» va en los ajustes de Repasos bajo «Proyectos» y usa la misma pantalla que los objetivos (`restHTML()`,
+  `restMax()`); en un día de descanso, «Hoy toca repasar» dice «Día de descanso» y cada proyecto «Descanso · puedes pedir extra».
   Si las tablas no existen, `/api/state` sigue sin `repasos` y el cron no falla.
 - CPU en el plan gratuito: 10 ms por invocación. El cron sin avisos gasta ~2 ms.
 
@@ -110,7 +120,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.19.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.19.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.20.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.20.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 

@@ -2,9 +2,13 @@
 // Plan aprobado: «Plan: calendario de repasos compartido», versión 4.
 // Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare);
 // aquí solo se leen, salvo `agenda` (la genera el Worker) y `ajustes`.
-import { addDays } from './rules.js';
+import { addDays, restOn, restCount } from './rules.js';
 
 export const REP_DEFAULTS = { max_por_proyecto: 3, altas_por_dia: 3, hora_aviso: '11:00' };
+// Días de descanso de Repasos (los dos proyectos a la vez): máscara de 7 bits como la de los objetivos
+// (bit 0 = lunes … bit 6 = domingo), en `ajustes.descanso`. Como mucho 3, para repasar al menos 4 días a la semana.
+export const REP_REST_MAX = 3;
+export const validRepRest = (r) => Number.isInteger(r) && r >= 0 && r <= 127 && restCount(r) <= REP_REST_MAX;
 // Nombre, nombre corto y orden de cada proyecto: en `ajustes` (nombre_<p>, corto_<p>, orden_<p>), que se
 // ponen desde la app (Ajustes de Repasos › Proyectos). Sin nombre, el identificador con mayúscula, y la app
 // pide completarlo. Orden: el de `orden_<p>`; los que no lo tienen, detrás y por identificador.
@@ -48,6 +52,7 @@ export async function readAjustes(env) {
     hora: 'hora_aviso' in a ? a.hora_aviso : REP_DEFAULTS.hora_aviso,
     generada: a.agenda_generada || null,
     avisado: a.aviso_enviado || null,
+    descanso: validRepRest(parseInt(a.descanso, 10)) ? parseInt(a.descanso, 10) : 0,
     // Enlace al proyecto de Claude de cada uno (url_<proyecto>); solo direcciones de proyectos de claude.ai
     urls: Object.fromEntries(rows.filter((r) => r.clave.startsWith('url_') && PROJECT_URL.test(r.valor || ''))
       .map((r) => [r.clave.slice(4), r.valor])),
@@ -74,7 +79,10 @@ export async function setAjuste(env, clave, valor) {
 // después ★, después caja más baja); después las altas (puntos sin ningún repaso) en los huecos
 // libres, como mucho `altas` al día, por orden de `proximo` (que en ellas solo ordena). Las altas
 // esperando turno no cuentan como atrasados. INSERT OR IGNORE: repetir no duplica.
+// Un día de descanso no lleva agenda (nada previsto: borde discontinuo, no rompe la racha); lo que tocaba
+// entra el siguiente día de repaso, primero lo más antiguo.
 export async function genAgenda(env, day, aj) {
+  if (restOn(aj.descanso, day)) { await setAjuste(env, 'agenda_generada', day); return; }
   const projs = (await env.DB.prepare('SELECT DISTINCT proyecto FROM puntos WHERE activo = 1').all()).results.map((r) => r.proyecto);
   for (const p of projs) {
     const have = await env.DB.prepare('SELECT COUNT(*) AS n FROM agenda a JOIN puntos p ON p.id = a.punto_id WHERE a.fecha = ?1 AND p.proyecto = ?2')
@@ -207,6 +215,8 @@ export async function repState(env, today, aj) {
     for (let i = 1; i <= HORIZONTE && (i <= 7 || nuevos > 0); i++) {
       const k = addDays(today, i);
       carry += due.filter((x) => x.proyecto === p && x.proximo === k).reduce((s, x) => s + x.n, 0);
+      // Día de descanso: no se repasa nada; lo que vence pasa al siguiente
+      if (restOn(aj.descanso, k)) { if (i <= 7) next.push(0); continue; }
       const n = Math.min(aj.max, carry); carry -= n;
       const alt = Math.min(aj.altas, aj.max - n, nuevos); nuevos -= alt;
       if (alt && !nuevos) ultimaAlta = k;
@@ -235,7 +245,7 @@ export async function repState(env, today, aj) {
   });
   return {
     since: first || today, days, free, detail: D, projects,
-    ajustes: { hora: aj.hora || null, max: aj.max, altas: aj.altas },
+    ajustes: { hora: aj.hora || null, max: aj.max, altas: aj.altas, descanso: aj.descanso },
   };
 }
 
@@ -272,7 +282,7 @@ export async function repCron(env, now) {
   const aj = await readAjustes(env);
   if (!aj.dueno) return null;
   if (aj.generada !== now.date) await genAgenda(env, now.date, aj);
-  if (!aj.hora || now.hm < aj.hora || aj.avisado === now.date) return null;
+  if (!aj.hora || now.hm < aj.hora || aj.avisado === now.date || restOn(aj.descanso, now.date)) return null;
   await setAjuste(env, 'aviso_enviado', now.date);
   const m = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
   if (m(now.hm) - m(aj.hora) >= 60) return null;
