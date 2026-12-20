@@ -2,11 +2,11 @@
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
-import { evaluate, monday, weekTarget } from './rules.js';
+import { evaluate, monday, weekTarget, validRest } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText, searchPoints, suggestProjectName } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
 
-const APP_VERSION = '3.18.2';
+const APP_VERSION = '3.19.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -78,7 +78,7 @@ const NO_ADD = {
 async function ownerState(env, owner) {
   const today = madridNow().date;
   const goals = (await env.DB.prepare(
-    'SELECT id, name, created, reminder, per_week, habit_since, usual, alts FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
+    'SELECT id, name, created, reminder, per_week, rest, habit_since, usual, alts FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
   ).bind(owner).all()).results;
   const days = (await env.DB.prepare(
     'SELECT d.goal_id, d.day, d.level, d.how FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL'
@@ -241,6 +241,8 @@ async function api(req, env, url, owner) {
     if (!name) return fail('Falta el nombre');
     const perWeek = b?.per_week ?? 7;
     if (!validPerWeek(perWeek)) return fail('Días por semana no válidos');
+    const rest = b?.rest ?? 0;
+    if (!validRest(rest, perWeek)) return fail('Días de descanso no válidos');
     const usual = short(b?.usual) || null;
     const alts = cleanAlts(b?.alts ?? []);
     if (!alts) return fail(`Como mucho ${MAX_ALTS} alternativas`);
@@ -248,9 +250,9 @@ async function api(req, env, url, owner) {
     if (!plan.canAdd) return json({ error: NO_ADD[plan.reason], plan }, 409);
     const id = 'g' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
     const created = DAY_RE.test(b?.created || '') ? b.created : madridNow().date;
-    await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort, per_week, usual, alts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
-      .bind(id, owner, name, created, Date.now(), perWeek, usual, JSON.stringify(alts)).run();
-    return json({ id, name, created, reminder: null, per_week: perWeek, habit_since: null, usual, alts, days: {}, hows: {} }, 201);
+    await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort, per_week, rest, usual, alts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+      .bind(id, owner, name, created, Date.now(), perWeek, rest, usual, JSON.stringify(alts)).run();
+    return json({ id, name, created, reminder: null, per_week: perWeek, rest, habit_since: null, usual, alts, days: {}, hows: {} }, 201);
   }
 
   const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
@@ -267,6 +269,11 @@ async function api(req, env, url, owner) {
     }
     if (m === 'PATCH') {
       const b = (await readBody(req)) || {};
+      // Días por semana y de descanso se comprueban juntos, antes de cambiar nada: con 5 por semana caben 2 descansos
+      if ('per_week' in b && !validPerWeek(b.per_week)) return fail('Días por semana no válidos');
+      if (('rest' in b || 'per_week' in b) && !validRest('rest' in b ? b.rest : g.rest || 0, 'per_week' in b ? b.per_week : g.per_week)) {
+        return fail('Días de descanso no válidos');
+      }
       if ('name' in b) {
         const name = String(b.name || '').trim().slice(0, 60);
         if (!name) return fail('Falta el nombre');
@@ -289,8 +296,10 @@ async function api(req, env, url, owner) {
         await env.DB.prepare('UPDATE goals SET alts = ?2 WHERE id = ?1').bind(g.id, JSON.stringify(alts)).run();
       }
       if ('per_week' in b) {
-        if (!validPerWeek(b.per_week)) return fail('Días por semana no válidos');
         await env.DB.prepare('UPDATE goals SET per_week = ?2 WHERE id = ?1').bind(g.id, b.per_week).run();
+      }
+      if ('rest' in b) {
+        await env.DB.prepare('UPDATE goals SET rest = ?2 WHERE id = ?1').bind(g.id, b.rest).run();
       }
       if ('reminder' in b) {
         const r = b.reminder;
@@ -368,11 +377,13 @@ async function api(req, env, url, owner) {
 // ---------- Recordatorios (cada 5 min) ----------
 async function reminders(env) {
   const now = madridNow();
+  // Los días de descanso no avisan nunca (bit del día de la semana: lunes = 1 … domingo = 64)
+  const restBit = 1 << ((new Date(now.date + 'T00:00:00Z').getUTCDay() + 6) % 7);
   const due = (await env.DB.prepare(
-    `SELECT g.id, g.owner, g.name, g.created, g.reminder, g.per_week FROM goals g
+    `SELECT g.id, g.owner, g.name, g.created, g.reminder, g.per_week, g.rest FROM goals g
      WHERE g.deleted_at IS NULL AND g.habit_since IS NULL AND g.reminder IS NOT NULL AND g.reminder <= ?1
-       AND (g.last_reminded IS NULL OR g.last_reminded < ?2)`
-  ).bind(now.hm, now.date).all()).results;
+       AND (g.last_reminded IS NULL OR g.last_reminded < ?2) AND (g.rest & ?3) = 0`
+  ).bind(now.hm, now.date, restBit).all()).results;
   if (!due.length) return { sent: 0 };
 
   let sent = 0;
@@ -384,11 +395,11 @@ async function reminders(env) {
     const done = await env.DB.prepare('SELECT level FROM days WHERE goal_id = ?1 AND day = ?2').bind(g.id, now.date).first();
     if (done) continue;
     // Varios días por semana: solo mientras no se haya llegado a los de esta semana
-    // (la primera semana pide menos si el objetivo empezó a mitad de semana, como en las reglas)
+    // (la primera semana pide menos si el objetivo empezó a mitad de semana, sin contar los descansos, como en las reglas)
     let body = 'Aún no has marcado hoy. ¿Cómo ha ido?';
     if (g.per_week < 7) {
       const from = g.created > monday(now.date) ? g.created : monday(now.date);
-      const target = weekTarget(g.per_week, g.created, now.date);
+      const target = weekTarget(g.per_week, g.created, now.date, g.rest);
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM days WHERE goal_id = ?1 AND day >= ?2 AND day <= ?3')
         .bind(g.id, from, now.date).first('n');
       if (n >= target) continue;

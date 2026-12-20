@@ -3,7 +3,7 @@
 Proyecto personal de Edu (GitHub: physiodevapp). Seguimiento diario de objetivos con la cuadrícula
 verde de GitHub: un cuadrado por día hecho, más verde cuanto más de lo previsto (1 Lo mínimo,
 2 A medias, 3 Cumplido, 4 De más; se consulta tocando la leyenda «Menos … Más»). Varios objetivos,
-cada uno con N días por semana (1–7, los que se quiera), su recordatorio por Web Push y un plan B:
+cada uno con N días por semana (1–7, los que se quiera), sus días de descanso, su recordatorio por Web Push y un plan B:
 forma habitual («bici») y hasta 4 alternativas que también valen («marcha en el sitio»).
 
 Edu trabaja desde el móvil (Android) con pantalla externa y teclado, sin entorno local: todo debe
@@ -20,7 +20,7 @@ app en español de España, 24 h).
   `PUBLIC_PATHS` del Worker y a esa app de Access.** `workers.dev` desactivado.
 - El Worker comprueba la firma del token de Access (`Cf-Access-Jwt-Assertion`, RS256 con las claves
   de `ACCESS_TEAM`) en cada petición; el correo del token es el dueño de los datos.
-- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `habit_since`, `usual` y `alts` en JSON),
+- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `rest`, `habit_since`, `usual` y `alts` en JSON),
   `days` (`level` 1–4, 0 = sin fila; `how` = alternativa usada, NULL = la habitual), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
   Los objetivos se borran con `deleted_at` (recuperables con «Deshacer»).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
@@ -40,6 +40,12 @@ app en español de España, 24 h).
   llegado a N esa semana (lunes a domingo; la primera semana pide menos si se empezó a mitad, `weekTarget`:
   empezado en sábado con 3 por semana, pide 2 y el aviso dice «Llevas 1 de 2»). Los hábitos no avisan. Acciones del aviso: «Hecho» (marca
   Cumplido desde el service worker) y «Elegir esfuerzo» (abre la app en ese día).
+  **Días de descanso** (3.19.0, `goals.rest`, migración `0007`): máscara de 7 bits (bit 0 = lunes … bit 6 = domingo) con los
+  días en que el objetivo no avisa nunca, aunque la semana ya no dé para cumplirse (se respeta siempre el descanso). Si se marca
+  ese día, cuenta igual. Caben como mucho 7 − N (`validRest()` en `src/rules.js`; el Worker comprueba `per_week` y `rest` juntos,
+  antes de cambiar nada, 400 si no caben), así que una semana entera pide siempre N; solo cambia lo que pide la primera semana
+  si se empezó a mitad (`weekTarget` y `week()` no cuentan los descansos: empezado en sábado con descanso el fin de semana, pide 0).
+  El cron los descarta en la consulta (`rest & bit del día`) sin gastar el aviso del día. No se marcan en la cuadrícula.
 - **Constancia** (`src/rules.js`, números en `RULES`): 3 huecos para objetivos al empezar, hasta 5; tope
   de 10 entre objetivos y hábitos. Se gana un hueco con todos los huecos llenos, cada objetivo ≥ 80 % en
   4 semanas, el más nuevo con ≥ 21 días y 14 días desde el último hueco; nunca se pierde. Hábito: ≥ 66 días,
@@ -104,7 +110,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.18.2`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.18.2»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.19.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.19.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -162,7 +168,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   pestaña activa, con «⋯»; el «+» redondo fijo al principio de la fila de pestañas abre la misma hoja vacía) y confirmación de borrado.
   Arrastre con pointer events (se cierra pasado un tercio o con un gesto rápido; si no, rebota),
   `CloseWatcher` para el gesto de volver (Escape si no existe) y `inert` en la pantalla principal.
-  Volver da un paso atrás en las pantallas interiores (`goBack()`: «Cómo lo haces», confirmación de borrado y
+  Volver da un paso atrás en las pantallas interiores (`goBack()`: «Cómo lo haces», «Días de descanso», confirmación de borrado y
   «¿Es otro objetivo?» vuelven al objetivo; el detalle de un punto de Repasos vuelve a su lista y «Lo que viene», a su proyecto) y desde el objetivo cierra; arrastrar o tocar fuera cierra todo.
   Cada cambio de pantalla dentro de la hoja (`step()`/`slide()`) entra con un deslizamiento corto (180 ms, 16 px):
   adelante desde la derecha y atrás desde la izquierda, sea con el gesto o con un botón; abrir, cerrar o cambiar algo
@@ -181,6 +187,13 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   (`.wk.met`) y la leyenda dice «N semanas cumplidas». Tocar el nombre del nivel del día (o la leyenda)
   abre «¿Qué significa cada color?», con el nivel de ese día resaltado. En Repasos esa hoja acaba con «Los cuadraditos de cada
   proyecto» (Pendiente, Fallo, Pista, Acierto, en dos columnas para que quepa sin desplazar; clase `.lg4`, no `.pk`, que es la casilla de «Lo que viene»).
+- **Días de descanso**: en la hoja del objetivo, bajo «Días por semana», la fila «Días de descanso ›» (resumen: hasta 3 días por
+  su nombre, si no «Todos menos …»; con 7 días por semana sale atenuada, «no queda ninguno») cambia la hoja a «Días de descanso»
+  (`restHTML()`): L M X J V S D que se marcan y desmarcan, contador «2 de 2», los que ya no caben atenuados y, si se toca uno,
+  «Ya tienes 2. Quita uno para elegir el viernes.»; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda con su Guardar.
+  Si se suben los días por semana y ya no caben los descansos elegidos, se abre esa pantalla en modo «quitar» (`SH.rsPw`, título
+  «Con 6 días cabe 1 descanso») y Aceptar no se activa hasta que caben; Cancelar deja los días como estaban. «Avisarme» añade
+  «· nunca sábado ni domingo» y, en un día de descanso sin marcar, la línea bajo «¿Cómo ha ido hoy?» dice «Día de descanso».
 - **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
   tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
