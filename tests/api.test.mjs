@@ -353,6 +353,14 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(L.altas.length, orto.nuevos); assert.equal(L.altas[0].star, true);
   assert.equal((await call('GET', '/api/repasos/lista?p=ortopedicas', null, 'otra@x.com')).status, 404);
   assert.equal((await call('GET', '/api/repasos/lista?p=%27x')).status, 400);
+  // Repasado hoy sin mover `proximo` (el chat guardó el repaso pero no la fecha): no es atrasado hoy ni cuenta en el aviso
+  R('o1', T);
+  let L2 = (await call('GET', '/api/repasos/lista?p=ortopedicas')).j;
+  assert.deepEqual(L2.late.map((x) => x.id), ['o4'], 'o1 ya se repasó hoy: fuera de atrasados');
+  assert.ok(L2.prox.some((x) => x.id === 'o1'), 'pasa a programados');
+  assert.equal(L2.late.length + L2.altas.length + L2.prox.length, orto.activos, 'no se pierde ninguno');
+  assert.equal((await call('GET', '/api/state')).j.repasos.projects[0].late, 1, 'cuadra con la línea del proyecto');
+  sql.prepare("DELETE FROM repasos WHERE punto_id = 'o1' AND fecha = ?").run(T);
   // Enlace al proyecto de Claude (url_<proyecto> en ajustes): solo direcciones de proyectos de claude.ai
   assert.equal(orto.url, null);
   sql.prepare("INSERT INTO ajustes (clave, valor) VALUES ('url_ortopedicas', 'https://claude.ai/project/00000000-0000-0000-0000-000000000001'), ('url_fisiologia', 'javascript:alert(1)')").run();
