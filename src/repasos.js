@@ -37,6 +37,11 @@ export function nameClash(aj, ids, p, nombre, corto) {
 // Para comparar nombres: sin tildes, mayúsculas, espacios ni puntuación («Fisiología» = «fisiologia.»)
 export const normName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, '');
 
+// ¿Ya tiene un repaso hoy? Un punto repasado hoy no es atrasado aunque su `proximo` siga en el pasado (si el chat
+// guardara el repaso sin mover la fecha): no sale en atrasados ni entra en la agenda. Mañana, si la fecha sigue
+// sin moverse, vuelve a salir atrasado. ?1 = hoy.
+const HECHO_HOY = 'EXISTS (SELECT 1 FROM repasos rh WHERE rh.punto_id = p.id AND rh.fecha = ?1)';
+
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const PROJECT_URL = /^https:\/\/claude\.ai\/project\/[0-9a-f-]{36}$/;
 
@@ -90,7 +95,7 @@ export async function genAgenda(env, day, aj) {
     let room = aj.max - have;
     if (room <= 0) continue;
     const base = 'SELECT p.id FROM puntos p WHERE p.activo = 1 AND p.proyecto = ?1 AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?2)';
-    const pend = (await env.DB.prepare(`${base} AND p.proximo <= ?2 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) ORDER BY p.proximo, p.estrella DESC, p.caja, p.id LIMIT ?3`)
+    const pend = (await env.DB.prepare(`${base} AND p.proximo <= ?2 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) AND NOT ${HECHO_HOY.replace('?1', '?2')} ORDER BY p.proximo, p.estrella DESC, p.caja, p.id LIMIT ?3`)
       .bind(p, day, room).all()).results;
     room -= pend.length;
     // Altas: en el orden de `proximo` (en ellas solo ordena: entran en cuanto hay hueco)
@@ -121,7 +126,7 @@ async function todayCounts(env, day) {
   const late = (await env.DB.prepare(
     `SELECT p.proyecto, COUNT(*) AS n FROM puntos p
      WHERE p.activo = 1 AND p.proximo <= ?1 AND EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id)
-       AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?1)
+       AND p.id NOT IN (SELECT punto_id FROM agenda WHERE fecha = ?1) AND NOT ${HECHO_HOY}
      GROUP BY p.proyecto`).bind(day).all()).results;
   return { pend: Object.fromEntries(pend.map((r) => [r.proyecto, r.n])), late: Object.fromEntries(late.map((r) => [r.proyecto, r.n])) };
 }
@@ -251,7 +256,7 @@ export async function repState(env, today, aj) {
 
 // «Lo que viene» de un proyecto (tocar «45 activos · … · 1 atrasado»): todos sus puntos, en el orden en que
 // los sacaría la agenda, para adelantarlos como extra. Grupos que suman los activos (más los retirados):
-// late = atrasados (fuera de la agenda de hoy), altas = sin ningún repaso, prox = con repasos y al día
+// late = atrasados (fuera de la agenda de hoy y sin repaso hoy), altas = sin ningún repaso, prox = con repasos y al día
 // (hoy en la agenda o más adelante), ret = retirados. `hoy` = está en la agenda de hoy.
 export async function repLista(env, today, p, aj) {
   if (aj.generada !== today) await genAgenda(env, today, aj);
@@ -259,18 +264,20 @@ export async function repLista(env, today, p, aj) {
     `SELECT p.id, p.titulo, p.bloque, p.estrella, p.caja, p.proximo, p.activo, p.creado,
        EXISTS (SELECT 1 FROM repasos r WHERE r.punto_id = p.id) AS visto,
        EXISTS (SELECT 1 FROM agenda a WHERE a.fecha = ?2 AND a.punto_id = p.id) AS hoy,
-       (SELECT MAX(r.fecha) FROM repasos r WHERE r.punto_id = p.id) AS ultimo
+       (SELECT MAX(r.fecha) FROM repasos r WHERE r.punto_id = p.id) AS ultimo,
+       ${HECHO_HOY.replace('?1', '?2')} AS hecho
      FROM puntos p WHERE p.proyecto = ?1`).bind(p, today).all()).results;
   const it = (r) => ({ id: r.id, titulo: r.titulo, bloque: r.bloque, star: !!r.estrella, caja: r.caja, proximo: r.proximo, hoy: !!r.hoy });
   const cmp = (...ks) => (a, b) => { for (const k of ks) { const d = k(a, b); if (d) return d; } return 0; };
   const by = (f) => (a, b) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0);
   const act = rows.filter((r) => r.activo === 1);
   // Mismo orden que genAgenda: atrasados por fecha, ★, caja; altas (las de hoy primero) por fecha, ★, creación
-  const late = act.filter((r) => r.visto && !r.hoy && r.proximo <= today)
+  // Atrasados: ni en la agenda de hoy ni repasados hoy (HECHO_HOY)
+  const late = act.filter((r) => r.visto && !r.hoy && !r.hecho && r.proximo <= today)
     .sort(cmp(by((r) => r.proximo), (a, b) => b.estrella - a.estrella, (a, b) => a.caja - b.caja, by((r) => r.id)));
   const altas = act.filter((r) => !r.visto)
     .sort(cmp((a, b) => b.hoy - a.hoy, by((r) => r.proximo), (a, b) => b.estrella - a.estrella, by((r) => r.creado), by((r) => r.id)));
-  const prox = act.filter((r) => r.visto && (r.hoy || r.proximo > today))
+  const prox = act.filter((r) => r.visto && (r.hoy || r.hecho || r.proximo > today))
     .sort(cmp((a, b) => b.hoy - a.hoy, by((r) => r.proximo), (a, b) => b.estrella - a.estrella, (a, b) => a.caja - b.caja, by((r) => r.id)));
   const ret = rows.filter((r) => r.activo !== 1).sort(cmp(by((r) => r.ultimo || ''), by((r) => r.id))).reverse();
   return { id: p, name: projInfo(aj, p).name, late: late.map(it), altas: altas.map(it), prox: prox.map(it), ret: ret.map(it) };

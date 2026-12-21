@@ -61,7 +61,8 @@ app en español de España, 24 h).
   Claude escribe `puntos` y `repasos` desde el chat de cada proyecto (conector de Cloudflare, directo a D1); la app solo
   los lee y no se marcan a mano. El cron (o `/api/state`, si falta) genera la `agenda` del día una vez (`agenda_generada`):
   hasta `max_por_proyecto` por proyecto, primero lo pendiente (más atrasado, ★, caja más baja) y luego las altas (puntos
-  sin repasos, hasta `altas_por_dia`), con `INSERT OR IGNORE`. Nivel del día (`level`): hechos de la agenda / previstos
+  sin repasos, hasta `altas_por_dia`), con `INSERT OR IGNORE`. Un punto con un repaso de hoy no es atrasado ni entra en la agenda aunque su `proximo` siga atrás
+  (`HECHO_HOY`: por si el chat guarda el repaso sin mover la fecha; mañana, si sigue sin moverse, vuelve a salir). Nivel del día (`level`): hechos de la agenda / previstos
   de los dos proyectos (< ½ Lo mínimo, A medias, todo Cumplido, todo + extra De más; nada previsto + extra = De más); los
   fallos no bajan el color; los días sin nada previsto salen con borde discontinuo y no rompen la racha. Aviso diario a
   `hora_aviso` (11:00) si queda algo, con atrasados si pasan de 2 días de máximo (`aviso_enviado`). Pestaña «Repasos»
