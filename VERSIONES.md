@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.23.0 | — | «¿Te sale solo?»: un objetivo que cumple para ser hábito ya no pasa solo; la app lo pregunta al abrirla (una pregunta por apertura). «Todavía no», o cerrarla, lo deja igual y vuelve a preguntar en 4 semanas; mientras, se puede responder desde «Camino a hábito». Migración `0009` |
 | 3.22.0 | — | Al crear un objetivo, si en los últimos 3 meses se han dejado 2 o más antes de los 66 días, la fila «Retomar uno terminado» lo recuerda: «¿Y si retomas uno?». No impide ni pregunta nada |
 | 3.21.1 | — | La hoja del objetivo cabe entera en el móvil, sin desplazar: la hora del aviso se cambia en su propia pantalla, «Terminar o eliminar» es una fila que abre las dos opciones (abajo quedan solo Cancelar y Guardar) y «Camino a hábito» ocupa menos |
 | 3.21.0 | — | «Terminar objetivo»: sale de las pestañas, no avisa y libera su hueco, con todo su historial en «Terminados» (campana), de donde se puede retomar; lo que estuvo parado (7 días o más) no cuenta como fallo. «Camino a hábito» en la hoja de cada objetivo: qué le falta para pasar a hábito |

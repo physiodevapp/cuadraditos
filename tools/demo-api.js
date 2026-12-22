@@ -53,7 +53,7 @@
   };
 
   const list = (ended) => db.goals.filter((g) => !g.deleted_at && !!g.ended === ended).map((g) => ({
-      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, rest: g.rest || 0, habit_since: g.habit_since, ended: g.ended || null, pauses: g.pauses || [],
+      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, rest: g.rest || 0, habit_since: g.habit_since, ended: g.ended || null, pauses: g.pauses || [], ask_on: g.ask_on || null,
       usual: g.usual, alts: g.alts.slice(), days: { ...(db.days[g.id] || {}) }, hows: { ...(db.hows[g.id] || {}) },
     }));
 
@@ -107,7 +107,7 @@
       return ok({ ...g, days: {}, hows: {} }, 201);
     }
 
-    const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore|\/end|\/resume)?$/);
+    const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore|\/end|\/resume|\/habit)?$/);
     if (gm) {
       const g = goalOf(gm[1]);
       if (!g) return fail('No existe', 404);
@@ -115,8 +115,20 @@
         const end = gm[2] === '/end', today = madridNow().date, full = { ...g, pauses: g.pauses || [], days: db.days[g.id] || {} };
         if (end !== !!g.ended) {
           if (!end) { const { plan } = state(), reason = resumeBlock(full, plan, today); if (reason) return ok({ error: 'Ahora no se puede retomar', reason, plan }, 409); }
-          Object.assign(g, end ? endGoal(full, today) : resumeGoal(full, today)); save();
+          const n = end ? endGoal(full, today) : resumeGoal(full, today);
+          Object.assign(g, n, !end && n.pauses.length > full.pauses.length ? { ask_on: nextAsk(today) } : {}); save();
         }
+        return ok(state());
+      }
+      if (gm[2] === '/habit' && method === 'POST') {
+        const today = madridNow().date;
+        if (g.ended) return fail('Ese objetivo está terminado', 409);
+        if (b?.answer === 'undo') g.habit_since = null;
+        else if (!g.habit_since) {
+          if (!habitReady({ ...g, days: db.days[g.id] || {} }, today)) return fail('Ya no cumple para ser hábito', 409);
+          if (b?.answer === 'yes') g.habit_since = today; else g.ask_on = nextAsk(today);
+        }
+        save();
         return ok(state());
       }
       if (gm[2] && method === 'POST') { g.deleted_at = null; save(); return ok({ ok: true }); }

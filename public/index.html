@@ -680,7 +680,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.22.0';
+const VERSION='3.23.0';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -726,7 +726,7 @@ async function load(){
     if(msgs.length)showToast(msgs.join(' · '));
     checkVersion(j.version);
     $('sync').textContent='Sincronizado · v'+VERSION;
-    render();scrollEnd();refreshBell();
+    render();scrollEnd();refreshBell();askSoon();
   }catch(e){
     $('sync').textContent=(S.goals.length?'Sin conexión: mostrando lo último guardado':'Sin conexión')+' · v'+VERSION;
     if(!S.goals.length&&!loaded){$('board').innerHTML='<p style="margin:0">No se pudo cargar. Comprueba la conexión y vuelve a abrir la app.</p>'}
@@ -1189,6 +1189,7 @@ function openDone(){
 // Se cierra arrastrándola hacia abajo, tocando fuera o con el gesto de volver (CloseWatcher).
 let SH={kind:null},watcher=null,opener=null,hideT=0;
 function openSheet(kind,state={}){
+  leaveAsk();
   const was=!!SH.kind;
   SH={kind,...state};
   if(!was)opener=document.activeElement;
@@ -1216,7 +1217,7 @@ function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offset
 function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 // ¿Hay adónde volver? (las mismas condiciones que goBack)
 function canBack(){
-  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='hora'||SH.view==='sal'||SH.view==='fin'||SH.view==='hab'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
+  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='hora'||SH.view==='sal'||SH.view==='fin'||SH.view==='hab'||SH.view==='ask'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
 }
 // Adónde se vuelve, para la fila «←» del panel de escritorio
 function backLabel(){
@@ -1238,7 +1239,7 @@ function goBack(){
   if(SH.kind==='goal'&&SH.view==='rest'){restClose(false);return true}
   if(SH.kind==='goal'&&SH.view==='hora'){hourClose(false);return true}
   if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
-  if(SH.kind==='goal'&&(SH.view==='fin'||SH.view==='hab'||SH.view==='sal')){SH.view=SH.view==='fin'?'sal':null;step(-1);return true}
+  if(SH.kind==='goal'&&(SH.view==='fin'||SH.view==='hab'||SH.view==='ask'||SH.view==='sal')){SH.view=SH.view==='fin'?'sal':null;step(-1);return true}
   if(SH.kind==='done'){
     if(SH.del){SH.del=false;step(-1)}
     else if(SH.dg){SH.dg=null;step(-1);const l=document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0}
@@ -1256,6 +1257,7 @@ function backToGoal(){
 }
 function closeSheet(){
   if(!SH.kind)return;
+  leaveAsk();
   SH={kind:null};
   if(watcher){const w=watcher;watcher=null;w.destroy()}
   const sh=$('sheet'),sc=$('scrim');
@@ -1267,7 +1269,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.view==='hora'?hourHTML():SH.confirm?confirmHTML():SH.view==='sal'?leaveHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.kind==='ask'||SH.view==='ask'?askHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.view==='hora'?hourHTML():SH.confirm?confirmHTML():SH.view==='sal'?leaveHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
   const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg&&!SH.rit;
   $('shb').classList.toggle('cols',SH.kind==='push'||SH.kind==='done'&&!SH.dg||lv||hoy);
@@ -1391,10 +1393,11 @@ function planHTML(){
 async function refreshProg(id){
   try{
     const j=await api('GET','/api/state');S.plan=j.plan;
-    for(const n of j.goals){const g=byId(n.id);if(g)g.prog=n.prog}
+    for(const n of j.goals){const g=byId(n.id);if(g){g.prog=n.prog;g.ask_on=n.ask_on}}
     cache();if(j.earned)showToast('Has ganado un hueco nuevo');
     if(SH.kind!=='goal'||SH.goalId!==id)return;
     const g=byId(id),el=$('habRow');
+    if(SH.view==='ask'&&!g?.prog?.ready){goBack();return}
     if(SH.view==='fin'||SH.view==='hab'){renderSheet();afterSheet()}
     else if(el&&g)el.outerHTML=habRow(g);
   }catch(e){}
@@ -1413,18 +1416,57 @@ function habRow(g){
   else if(!okA){t=`${h.age} de ${HAB.days} días`;w=h.age/HAB.days}
   else if(!okR){t=h.rate==null?'Sin datos':`Vas al ${fl(h.rate)}\u00a0% de 90\u00a0%`;w=(h.rate||0)/HAB.rate}
   else{t='Conseguido';w=1}
+  if(h.ready){t=h.ask?'¿Te sale solo?':'Todavía no';w=1}
   if(h.risk)t='Va flojo';
-  return `<button type="button" class="hp" id="habRow" data-x="habit" aria-haspopup="dialog"><span><b>Camino a hábito</b><em${h.risk?' class="lo"':''}>${t}</em>${CHEV}</span><i style="--p:${Math.round(w*100)}%"></i></button>`;
+  return `<button type="button" class="hp" id="habRow" data-x="${h.ready?'ask':'habit'}" aria-haspopup="dialog"><span><b>Camino a hábito</b><em${h.risk?' class="lo"':''}>${t}</em>${CHEV}</span><i style="--p:${Math.round(w*100)}%"></i></button>`;
 }
 function habHTML(){
   const h=byId(SH.goalId)?.prog;if(!h)return '<h2 id="shTitle">Sin datos</h2>';
   const row=(ok,a,b,v)=>`<div><span>${a}<small>${b}</small></span><em${ok?' class="ok2"':''}>${ok?HABIT:''}${v}</em></div>`;
   const okA=h.age>=HAB.days,okS=h.done>=HAB.done,okR=h.rate!=null&&h.rate>=HAB.rate;
-  return `<h2 id="shTitle">Camino a hábito</h2><p class="sub">Cuando se cumplan las cuatro, pasa a hábito solo: libera su hueco y deja de avisar.</p><div class="pd">${
+  return `<h2 id="shTitle">Camino a hábito</h2><p class="sub">Cuando se cumplan las cuatro, te pregunto si ya te sale solo. Tú decides si pasa a hábito.</p><div class="pd">${
     row(okA,'66 días','Desde que lo empezaste',okA?h.age:`${h.age} de 66`)}${
     row(okS,'30 días hechos','De cualquier color',okS?h.done:`${h.done} de 30`)}${
     row(okR,'90\u00a0% cumplido','En las últimas 8 semanas',h.rate==null?'Aún sin datos':fl(h.rate)+'\u00a0%')}${
     row(!h.risk,'Buen ritmo ahora','Sin flojear las últimas 2 semanas',h.risk?'Va flojo':'Sí')}</div>`;
+}
+// ---------- «¿Te sale solo?» (3.23.0) ----------
+// Un objetivo que cumple para ser hábito no pasa solo: se pregunta al abrir la app (hoja 'ask', una por apertura y día) o se
+// responde desde «Camino a hábito» (vista 'ask' de su hoja). Cerrar la que sale sola sin responder es un «Todavía no»;
+// cerrar la otra no cambia nada. ASK.t: cuándo salió, para no tomar por respuesta un toque que iba a la pantalla principal.
+const ASK={day:null,hold:0,t:0};
+const askNext=()=>{const d=parse(today());d.setDate(d.getDate()+28);return key(d)};
+function askHTML(){
+  const g=byId(SH.goalId),h=g?.prog;if(!h)return '<h2 id="shTitle">Sin datos</h2>';
+  const no=h.ask?'Todavía no':'Dijiste que todavía no',next=h.ask?'en 4 semanas':`el ${dayMes(g.ask_on)}`;
+  return `<h2 id="shTitle">¿Te sale solo?</h2><p class="sub">«${esc(g.name)}» ya cumple para ser hábito.</p>${
+    statsHTML([[h.age,'días en marcha'],[fl(h.rate)+'\u00a0%','últimas 8 semanas','hot']])}${
+    boxHTML(true,'Si ya es un hábito','Libera su hueco y deja de avisar. Si lo dejas unos días, vuelve a ser objetivo.')}<p class="hab in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>${h.ask?'Si todavía no':no}</b>Sigue igual, con su aviso. Te lo vuelvo a preguntar ${next}.</span></p><div class="two"><button type="button" data-x="askNo">Todavía no</button><button class="ok" type="button" data-x="askYes">Sí, es un hábito</button></div>`;
+}
+// Tras cargar: cuando acaba la pantalla de apertura, si no hay nada abierto y no se viene de tocar un aviso
+function askSoon(){
+  if(ASK.day===today()||!S.goals.some(g=>g.prog?.ask))return;
+  setTimeout(()=>{
+    const g=S.goals.find(g=>g.prog?.ask);
+    if(!g||ASK.day===today()||SH.kind||document.hidden||Date.now()-ASK.hold<10000)return;
+    ASK.day=today();ASK.t=Date.now();openSheet('ask',{goalId:g.id});
+  },Math.max(0,1800-performance.now()));
+}
+const askEarly=()=>SH.kind==='ask'&&Date.now()-ASK.t<600;
+function leaveAsk(){if(SH.kind==='ask'&&!SH.ans&&!askEarly())answerHabit(byId(SH.goalId),'no')}
+async function answerHabit(g,answer){
+  if(!g)return;
+  try{
+    const j=await api('POST','/api/goals/'+g.id+'/habit',{answer}),m=takeHabit(j);
+    if(answer==='yes')showToast('Ya es un hábito y libera su hueco'+m,()=>answerHabit(g,'undo'));
+    else if(answer==='no')showToast(`Sigue como objetivo. Te pregunto el ${dayMes(askNext())}`);
+  }catch(e){showToast('No se ha guardado: '+e.message)}
+}
+// El estado nuevo, sin cambiar de objetivo ni de día en la pantalla principal
+function takeHabit(j){
+  S.goals=j.goals;S.plan=j.plan;S.done=j.done;S.early=j.early||0;cache();render();
+  if(SH.kind==='goal'&&!SH.view){const g=byId(SH.goalId),el=$('habRow');if(g&&el)el.outerHTML=habRow(g)}
+  return j.earned?' · Has ganado un hueco nuevo':'';
 }
 // ---------- Hojas de «Terminar objetivo» y «Terminados» ----------
 const cuantos=(n,a,b)=>`${n} ${n===1?a:b}`;
@@ -2277,6 +2319,12 @@ document.addEventListener('click',e=>{
   else if(x==='askEnd'){SH.view='fin';step(1)}
   else if(x==='noEnd')goBack();
   else if(x==='confirmEnd'){const g=byId(SH.goalId);closeSheet();if(g)endGoal(g)}
+  else if(x==='ask'){SH.name=$('gname').value;SH.view='ask';step(1)}
+  else if((x==='askYes'||x==='askNo')&&!askEarly()){
+    const g=byId(SH.goalId),yes=x==='askYes';SH.ans=true;
+    if(yes||SH.kind==='ask')closeSheet();else goBack();
+    answerHabit(g,yes?'yes':'no');
+  }
   else if(x==='habit'){SH.name=$('gname').value;SH.view='hab';step(1)}
   else if(x==='done'&&(SH.kind==='push'||SH.kind==='goal')){if($('gname'))SH.name=$('gname').value;openDone()}
   else if(x==='resume'){const g=doneOf(SH.dg);closeSheet();if(g)resumeGoal(g)}
@@ -2350,6 +2398,7 @@ let lastLoad=Date.now();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(sel>today())sel=today();if(Date.now()-lastLoad>30000){lastLoad=Date.now();load()}else render()}});
 
 function openFrom(goalId,day){
+  ASK.hold=Date.now(); // se viene de un aviso a marcar: no es momento de preguntar nada
   if(goalId&&(S.goals.some(g=>g.id===goalId)||(goalId===REP&&S.rep)))active=goalId;
   if(day&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=today())sel=day;
   closeSheet();render();scrollEnd();scrollToDay(sel);

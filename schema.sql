@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS goals (
   usual TEXT,                           -- plan B: forma habitual (p. ej. «bici»)
   alts TEXT,                            -- plan B: alternativas que también valen (JSON, máx. 4)
   ended TEXT,                           -- fecha en que se terminó; NULL = en marcha
-  pauses TEXT                           -- periodos parados y retomados (JSON [["desde","hasta"], …], hasta no incluido)
+  pauses TEXT,                          -- periodos parados y retomados (JSON [["desde","hasta"], …], hasta no incluido)
+  ask_on TEXT                           -- «¿Te sale solo?»: no volver a preguntarlo antes de esta fecha; NULL = cuando cumpla
 );
 CREATE INDEX IF NOT EXISTS goals_owner ON goals (owner);
 CREATE TABLE IF NOT EXISTS days (
