@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS goals (
   rest INTEGER NOT NULL DEFAULT 0,      -- días de descanso, sin aviso: bit 0 = lunes … bit 6 = domingo (como mucho 7 − per_week)
   habit_since TEXT,                     -- fecha en que pasó a hábito; NULL = objetivo
   usual TEXT,                           -- plan B: forma habitual (p. ej. «bici»)
-  alts TEXT                             -- plan B: alternativas que también valen (JSON, máx. 4)
+  alts TEXT,                            -- plan B: alternativas que también valen (JSON, máx. 4)
+  ended TEXT,                           -- fecha en que se terminó; NULL = en marcha
+  pauses TEXT                           -- periodos parados y retomados (JSON [["desde","hasta"], …], hasta no incluido)
 );
 CREATE INDEX IF NOT EXISTS goals_owner ON goals (owner);
 CREATE TABLE IF NOT EXISTS days (

@@ -20,7 +20,7 @@ app en español de España, 24 h).
   `PUBLIC_PATHS` del Worker y a esa app de Access.** `workers.dev` desactivado.
 - El Worker comprueba la firma del token de Access (`Cf-Access-Jwt-Assertion`, RS256 con las claves
   de `ACCESS_TEAM`) en cada petición; el correo del token es el dueño de los datos.
-- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `rest`, `habit_since`, `usual` y `alts` en JSON),
+- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `rest`, `habit_since`, `ended`, `usual`, `alts` y `pauses` en JSON),
   `days` (`level` 1–4, 0 = sin fila; `how` = alternativa usada, NULL = la habitual), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
   Los objetivos se borran con `deleted_at` (recuperables con «Deshacer»).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
@@ -53,6 +53,18 @@ app en español de España, 24 h).
   objetivo, impide añadir otro): < 70 % en 2 semanas o, si es diario, 5 días seguidos sin hacer.
   Porcentaje por semanas: hechos (sin pasar de N) / N; la semana en curso solo cuenta si ya está cumplida.
   Se evalúa en `/api/state` y al crear un objetivo (409 si no se puede); el cron no calcula nada de esto.
+- **Terminar objetivos** (3.21.0, `goals.ended` y `goals.pauses`, migración `0008`): terminar (`POST /api/goals/<id>/end`) guarda la fecha
+  en `ended`; el objetivo sale de `/api/state` (que solo dice cuántos hay, `done`), no avisa, no se puede marcar (409) y libera
+  su hueco, sin borrar nada. `GET /api/done` los da con todos sus días. Retomar (`/resume`) guarda lo parado en `pauses`
+  (`[["desde","hasta"], …]`, hasta no incluido) si fueron 7 días o más (`RULES.pauseMin`); con menos, esos días cuentan como
+  normales. Los días parados y sin marcar (`pauseFrom()`) no cuentan como fallo, ni para los 66 días de hábito ni para los 21 de ganar
+  hueco (`activeAge()`), ni rompen rachas; una semana con días parados y sin cumplir se salta en el porcentaje. La semana en que se para
+  sigue pidiendo N días; la semana en que se retoma, menos, como la primera. Para retomar hace falta lo mismo que para crear uno (`resumeBlock()`: tope
+  de 10, hueco libre y ninguno flojo; 409 `{reason, plan}`), pero un hábito vuelve como hábito y solo le cuenta el tope, salvo que al
+  volver ya fuera flojo (`resumesAsHabit()`). «Deshacer» usa las mismas rutas: el mismo día no importa si otro va flojo, y deshacer un
+  «retomar» deja la fecha en que se terminó (`endGoal()`).
+- **Camino a hábito** (3.21.0): `/api/state` da en cada objetivo `prog` (`progress()`: días en marcha, días hechos, porcentaje de 8 y de 4
+  semanas, si va flojo). Solo se enseña; las reglas y el paso automático a hábito no cambian.
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
   «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 10; la 9 hace que
   adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app;
@@ -121,7 +133,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.20.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.20.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.21.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.21.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -205,6 +217,16 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   Si se suben los días por semana y ya no caben los descansos elegidos, se abre esa pantalla en modo «quitar» (`SH.rsPw`, título
   «Con 6 días cabe 1 descanso») y Aceptar no se activa hasta que caben; Cancelar deja los días como estaban. «Avisarme» añade
   «· nunca sábado ni domingo» y, en un día de descanso sin marcar, la línea bajo «¿Cómo ha ido hoy?» dice «Día de descanso».
+- **Terminar y «Terminados»** (3.21.0): en la hoja del objetivo, «Terminar objetivo» encima de «Eliminar objetivo» abre «¿Terminar «X»?»
+  (`finHTML()`: «Así iba» con las últimas 4 semanas, racha, racha máxima y días hechos; si va flojo, propone bajar los días por semana, sin
+  impedirlo) y deja un aviso con «Deshacer». La hoja `done` (`doneHTML()`) es la lista «Terminados» (minicuadrícula y racha máxima) y, al tocar
+  uno, su detalle con la cuadrícula entera, por qué se puede o no retomar (`resumeWhy()`), «Retomar» y «Eliminar con su historial». Se llega desde
+  la campana y desde el «+» («Retomar uno terminado»), solo si hay alguno; volver regresa a donde se abrió, con el nombre ya escrito. Los
+  terminados (`DONE`) se piden al abrir la campana o el «+». En la cuadrícula, los días parados salen con borde discontinuo («Parado»)
+  y «últimos 30 días» pasa a «30 días sin el parón».
+- **Camino a hábito** (3.21.0, `habRow()`): bajo el título de la hoja del objetivo, una tarjeta con lo que más falta (días, días hechos, porcentaje
+  o ritmo) y su barra; al tocarla, las cuatro condiciones con ✓. Se actualiza al abrir la hoja (`refreshProg()`). Los porcentajes, hacia
+  abajo: 89,6 no es 90. En un hábito no sale.
 - **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
   tiene alternativas y el día está marcado, la línea bajo «¿Cómo ha ido hoy?» muestra con cuál se hizo; al tocarla
