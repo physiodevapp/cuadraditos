@@ -202,8 +202,9 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
 - **Fila de pestañas**: se desplaza en horizontal y difumina (máscara de 28 px) solo el extremo por el que queda
   más que ver (`tabFade()`: clases `fl`/`fr` según el scroll), para que no se vean chips cortados en seco.
 - **Hoja del objetivo sin desplazar** (3.21.1): tiene que caber entera en el móvil con todo activado. La hora del aviso se ve en su fila
-  (`.hmb`) y se cambia en su pantalla «Hora del aviso» (`hourHTML()`, Cancelar | Aceptar; se guarda con el Guardar del objetivo); Terminar | Eliminar
-  van en una fila (`.ends`) y los resúmenes de las filas, en una línea. Si se añade algo a esta hoja, volver a comprobar que cabe.
+  (`.hmb`) y se cambia en su pantalla «Hora del aviso» (`hourHTML()`, Cancelar | Aceptar; se guarda con el Guardar del objetivo); «Terminar o
+  eliminar ›» (`leaveHTML()`) abre una pantalla con las dos opciones, para que abajo queden solo los botones principales (Cancelar | Guardar;
+  lo pidió Edu); y los resúmenes de las filas, en una línea. Si se añade algo a esta hoja, volver a comprobar que cabe.
 - **Selector de hora**: ruedas con scroll-snap (horas 00–23, minutos de 5 en 5; flechas del teclado
   también). Una hora antigua que no sea múltiplo de 5 se conserva mientras no se toquen las ruedas.
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
@@ -220,7 +221,7 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   Si se suben los días por semana y ya no caben los descansos elegidos, se abre esa pantalla en modo «quitar» (`SH.rsPw`, título
   «Con 6 días cabe 1 descanso») y Aceptar no se activa hasta que caben; Cancelar deja los días como estaban. En Repasos, «Avisarme»
   añade «· nunca sábado ni domingo» (en los objetivos no, desde la 3.21.1: ya se ve en la fila de arriba). En un día de descanso sin marcar, la línea bajo «¿Cómo ha ido hoy?» dice «Día de descanso».
-- **Terminar y «Terminados»** (3.21.0): en la hoja del objetivo, «Terminar», al lado de «Eliminar», abre «¿Terminar «X»?»
+- **Terminar y «Terminados»** (3.21.0): en la hoja del objetivo, «Terminar o eliminar ›» → «Terminar objetivo» abre «¿Terminar «X»?»
   (`finHTML()`: «Así iba» con las últimas 4 semanas, racha, racha máxima y días hechos; si va flojo, propone bajar los días por semana, sin
   impedirlo) y deja un aviso con «Deshacer». La hoja `done` (`doneHTML()`) es la lista «Terminados» (minicuadrícula y racha máxima) y, al tocar
   uno, su detalle con la cuadrícula entera, por qué se puede o no retomar (`resumeWhy()`), «Retomar» y «Eliminar con su historial». Se llega desde

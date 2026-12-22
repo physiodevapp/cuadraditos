@@ -452,9 +452,9 @@ button.cnt .chev{flex:none;width:20px;height:20px}
   .shb:not(.cols)>form{flex:1 0 auto;display:flex;flex-direction:column}
   .shb:not(.cols)>.sub:has(+.lab,+.swrow),.shb:not(.cols)>form>.sub:has(+.lab,+.swrow){margin-bottom:0}
   .shb:not(.cols)>.two:last-child,.shb:not(.cols)>form>.two:last-child,
-  .shb:not(.cols)>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.ends),.shb:not(.cols)>.wide:has(+.del:last-child){margin-top:auto}
+  .shb:not(.cols)>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.del:last-child),.shb:not(.cols)>.wide:has(+.del:last-child){margin-top:auto}
   .shb:not(.cols)>:has(+.two:last-child),.shb:not(.cols)>form>:has(+.two:last-child),
-  .shb:not(.cols)>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.ends),.shb:not(.cols)>:has(+.wide+.del:last-child){margin-bottom:18px}
+  .shb:not(.cols)>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.del:last-child),.shb:not(.cols)>:has(+.wide+.del:last-child){margin-bottom:18px}
   .shb.cols .pbot.tdy{flex:1 0 auto;display:flex;flex-direction:column}
   .shb.cols .pbot.tdy>*{flex:none}
   .shb.cols .pbot.tdy>:last-child{margin-top:auto}
@@ -511,23 +511,20 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .ctl button{width:44px;padding:0;font-size:22px;font-weight:600}
 
 /* 3.21.0: «Terminar objetivo», «Terminados» y «Camino a hábito» */
-/* 3.21.1: la hoja del objetivo cabe entera en el móvil: la hora, en su pantalla; Terminar y Eliminar, en una fila */
-.ends{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.ends .del{margin:0;min-height:46px}
-.del.fin{color:var(--ink)}
+/* 3.21.1: la hoja del objetivo cabe entera en el móvil: la hora, y Terminar o eliminar, en su pantalla */
+.swrow.rt.red{color:var(--warn)}
 .remrow{position:relative;margin-top:12px}
 .shb .remrow .swrow{margin-top:0}
 .remrow .swrow>span{padding-right:86px}
 .hmb{position:absolute;right:60px;top:0;bottom:0;margin:auto 0;min-width:76px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:18px;font-weight:700}
 .swrow>span{min-width:0}
 .swrow small.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-height:800px){
+@media (max-height:800px) and (max-width:759px){
   #gform .swrow{margin-top:4px;min-height:48px;padding-top:2px;padding-bottom:2px}
   #gform .remrow{margin-top:4px}
   #gform .remrow .swrow{margin-top:0}
   #gform .lab{margin:8px 0 4px}
   #gform .two{margin-top:8px}
-  #gform .ends{margin-top:2px}
   .shb:has(#gform){padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
 .shb .stats{margin-top:14px}
@@ -1218,13 +1215,14 @@ function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offset
 function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 // ¿Hay adónde volver? (las mismas condiciones que goBack)
 function canBack(){
-  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='hora'||SH.view==='fin'||SH.view==='hab'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
+  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='hora'||SH.view==='sal'||SH.view==='fin'||SH.view==='hab'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
 }
 // Adónde se vuelve, para la fila «←» del panel de escritorio
 function backLabel(){
   if(SH.kind==='rep'){const p=(S.rep?.projects||[]).find(x=>x.id===SH.p);return SH.lim?'Tu ritmo':SH.list&&SH.pt!=null?'Lo que viene':p?p.name:'Atrás'}
   if(SH.kind==='repset')return SH.view==='prj'&&SH.from==='rep'?prjOf(SH.ed)?.name||'Atrás':SH.view==='prj'?'Proyectos':'Repasos';
   if(SH.kind==='done')return SH.del?doneOf(SH.dg)?.name||'Atrás':SH.dg?'Terminados':SH.from?.kind==='goal'?'Nuevo objetivo':'Avisos y tema';
+  if(SH.view==='fin'||SH.confirm)return 'Terminar o eliminar';
   return byId(SH.goalId)?.name||'Atrás';
 }
 function goBack(){
@@ -1238,14 +1236,14 @@ function goBack(){
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
   if(SH.kind==='goal'&&SH.view==='rest'){restClose(false);return true}
   if(SH.kind==='goal'&&SH.view==='hora'){hourClose(false);return true}
-  if(SH.kind==='goal'&&(SH.view==='fin'||SH.view==='hab')){SH.view=null;step(-1);return true}
+  if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
+  if(SH.kind==='goal'&&(SH.view==='fin'||SH.view==='hab'||SH.view==='sal')){SH.view=SH.view==='fin'?'sal':null;step(-1);return true}
   if(SH.kind==='done'){
     if(SH.del){SH.del=false;step(-1)}
     else if(SH.dg){SH.dg=null;step(-1);const l=document.querySelector('.plist');if(l)l.scrollTop=SH.ly||0}
     else{const{kind,...st}=SH.from;openSheet(kind,st);slide(-1);$('sheet').focus({preventScroll:true})}
     return true;
   }
-  if(SH.kind==='goal'&&SH.confirm){SH.confirm=false;step(-1);return true}
   if(SH.kind==='other'&&byId(SH.goalId)){backToGoal();return true}
   return false;
 }
@@ -1268,7 +1266,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.view==='hora'?hourHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.view==='hora'?hourHTML():SH.confirm?confirmHTML():SH.view==='sal'?leaveHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
   const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg&&!SH.rit;
   $('shb').classList.toggle('cols',SH.kind==='push'||SH.kind==='done'&&!SH.dg||lv||hoy);
@@ -1326,8 +1324,8 @@ function goalHTML(){
 ${restRowHTML()}
 <button type="button" class="swrow" data-x="planb" aria-haspopup="dialog"><span>Cómo lo haces<small class="one">${esc(pbSummary())}</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
 <div class="remrow"><button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span><span id="remLab">${remLab()}</span><small id="remSub">${remSub()}</small></span><i class="knob"></i></button><button type="button" class="hmb" id="remTime" data-x="hour" aria-label="Hora del aviso: ${esc(SH.val)}" aria-haspopup="dialog"${SH.on?'':' hidden'}>${esc(SH.val)}</button></div>
+${g?`<button type="button" class="swrow" data-x="leave" aria-haspopup="dialog"><span>Terminar o eliminar<small class="one">Si ya no quieres seguir con él</small></span>${CHEV}</button>`:''}
 <div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="submit">Guardar</button></div>
-${g?'<div class="ends"><button type="button" class="del fin" data-x="askEnd" aria-label="Terminar objetivo">Terminar</button><button type="button" class="del" data-x="askDel" aria-label="Eliminar objetivo">Eliminar</button></div>':''}
 </form>`;
 }
 // Fila «Días de descanso ›» de la hoja del objetivo (con 7 días por semana no queda ninguno)
@@ -1434,6 +1432,11 @@ const WARN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const boxHTML=(ok,b,t)=>`<p class="hab in${ok?'':' wn'}">${ok?HABIT:WARN}<span><b>${b}</b>${t}</span></p>`;
 const nDone=g=>Object.values(g.days).filter(v=>v>0).length;
 const doneRow=t=>`<button type="button" class="swrow${t==='Terminados'?'':' rt'}" data-x="done" aria-haspopup="dialog"><span>${t}<small>${cuantos(S.done,'objetivo','objetivos')} ${t==='Terminados'?'con su historial':'en «Terminados»'}</small></span>${CHEV}</button>`;
+// «Terminar o eliminar ›» de la hoja del objetivo (3.21.1): las dos salidas, con lo que hace cada una. Las dos piden confirmar
+function leaveHTML(){
+  const g=byId(SH.goalId),row=(x,a,b,c)=>`<button type="button" class="swrow rt${c}" data-x="${x}" aria-haspopup="dialog"><span>${a}<small>${b}</small></span>${CHEV}</button>`;
+  return `<h2 id="shTitle">Terminar o eliminar</h2><p class="sub">«${esc(g?.name||'')}»</p>${row('askEnd','Terminar objetivo','Guarda su historial en «Terminados» y podrás retomarlo.','')}${row('askDel','Eliminar objetivo','Lo borra con todo su historial.',' red')}`;
+}
 // Confirmar que se termina: enseña cómo iba, sin bloquear (terminar uno flojo también libera su hueco)
 function finHTML(){
   const g=byId(SH.goalId);if(!g)return '<h2 id="shTitle">Sin datos</h2>';
@@ -2265,9 +2268,10 @@ document.addEventListener('click',e=>{
   else if(x==='pbCancel')pbClose(false);
   else if(x==='suggest')suggest();
   else if(x==='asNew'){const st={...SH};closeSheet();addGoal(st.name,st.rem,st.pw,st.usual,st.alts,st.rest)}
-  else if(x==='askDel'){SH.name=$('gname').value;SH.confirm=true;step(1)}
+  else if(x==='askDel'){SH.confirm=true;step(1)}
   else if(x==='noDel')goBack();
-  else if(x==='askEnd'){SH.name=$('gname').value;SH.view='fin';step(1)}
+  else if(x==='leave'){SH.name=$('gname').value;SH.view='sal';step(1)}
+  else if(x==='askEnd'){SH.view='fin';step(1)}
   else if(x==='noEnd')goBack();
   else if(x==='confirmEnd'){const g=byId(SH.goalId);closeSheet();if(g)endGoal(g)}
   else if(x==='habit'){SH.name=$('gname').value;SH.view='hab';step(1)}
