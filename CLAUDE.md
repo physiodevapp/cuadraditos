@@ -133,7 +133,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.21.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.21.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.21.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.21.1»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -201,6 +201,10 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   fijo salvo la lista, que se desplaza dentro de su recuadro (desde ella no se arrastra la hoja).
 - **Fila de pestañas**: se desplaza en horizontal y difumina (máscara de 28 px) solo el extremo por el que queda
   más que ver (`tabFade()`: clases `fl`/`fr` según el scroll), para que no se vean chips cortados en seco.
+- **Hoja del objetivo sin desplazar** (3.21.1): tiene que caber entera en el móvil con todo activado. La hora del aviso se ve en su fila
+  (`.hmb`) y se cambia en su pantalla «Hora del aviso» (`hourHTML()`, Cancelar | Aceptar; se guarda con el Guardar del objetivo); «Terminar o
+  eliminar ›» (`leaveHTML()`) abre una pantalla con las dos opciones, para que abajo queden solo los botones principales (Cancelar | Guardar;
+  lo pidió Edu); y los resúmenes de las filas, en una línea. Si se añade algo a esta hoja, volver a comprobar que cabe.
 - **Selector de hora**: ruedas con scroll-snap (horas 00–23, minutos de 5 en 5; flechas del teclado
   también). Una hora antigua que no sea múltiplo de 5 se conserva mientras no se toquen las ruedas.
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para
@@ -215,17 +219,17 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   (`restHTML()`): L M X J V S D que se marcan y desmarcan, contador «2 de 2», los que ya no caben atenuados y, si se toca uno,
   «Ya tienes 2. Quita uno para elegir el viernes.»; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda con su Guardar.
   Si se suben los días por semana y ya no caben los descansos elegidos, se abre esa pantalla en modo «quitar» (`SH.rsPw`, título
-  «Con 6 días cabe 1 descanso») y Aceptar no se activa hasta que caben; Cancelar deja los días como estaban. «Avisarme» añade
-  «· nunca sábado ni domingo» y, en un día de descanso sin marcar, la línea bajo «¿Cómo ha ido hoy?» dice «Día de descanso».
-- **Terminar y «Terminados»** (3.21.0): en la hoja del objetivo, «Terminar objetivo» encima de «Eliminar objetivo» abre «¿Terminar «X»?»
+  «Con 6 días cabe 1 descanso») y Aceptar no se activa hasta que caben; Cancelar deja los días como estaban. En Repasos, «Avisarme»
+  añade «· nunca sábado ni domingo» (en los objetivos no, desde la 3.21.1: ya se ve en la fila de arriba). En un día de descanso sin marcar, la línea bajo «¿Cómo ha ido hoy?» dice «Día de descanso».
+- **Terminar y «Terminados»** (3.21.0): en la hoja del objetivo, «Terminar o eliminar ›» → «Terminar objetivo» abre «¿Terminar «X»?»
   (`finHTML()`: «Así iba» con las últimas 4 semanas, racha, racha máxima y días hechos; si va flojo, propone bajar los días por semana, sin
   impedirlo) y deja un aviso con «Deshacer». La hoja `done` (`doneHTML()`) es la lista «Terminados» (minicuadrícula y racha máxima) y, al tocar
   uno, su detalle con la cuadrícula entera, por qué se puede o no retomar (`resumeWhy()`), «Retomar» y «Eliminar con su historial». Se llega desde
   la campana y desde el «+» («Retomar uno terminado»), solo si hay alguno; volver regresa a donde se abrió, con el nombre ya escrito. Los
   terminados (`DONE`) se piden al abrir la campana o el «+». En la cuadrícula, los días parados salen con borde discontinuo («Parado»)
   y «últimos 30 días» pasa a «30 días sin el parón».
-- **Camino a hábito** (3.21.0, `habRow()`): bajo el título de la hoja del objetivo, una tarjeta con lo que más falta (días, días hechos, porcentaje
-  o ritmo) y su barra; al tocarla, las cuatro condiciones con ✓. Se actualiza al abrir la hoja (`refreshProg()`). Los porcentajes, hacia
+- **Camino a hábito** (3.21.0, `habRow()`): bajo el título de la hoja del objetivo, una tarjeta de una línea con lo que más falta (días, días hechos o
+  porcentaje; «Va flojo» si es el caso) y su barra; al tocarla, las cuatro condiciones con ✓. Se actualiza al abrir la hoja (`refreshProg()`). Los porcentajes, hacia
   abajo: 89,6 no es 90. En un hábito no sale.
 - **Plan B**: en la hoja del objetivo, la fila «Cómo lo haces ›» cambia la hoja a «Cómo lo haces» (Normalmente +
   alternativas; Cancelar/Aceptar vuelven a la hoja del objetivo y se guarda todo con su Guardar). Si el objetivo
