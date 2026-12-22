@@ -68,7 +68,7 @@
     if (!db.acc || ev.earned) db.acc = ev.acc;
     save();
     for (const g of goals) g.prog = progress(g, today);
-    return { goals, plan: ev.plan, earned: ev.earned, done: list(true).length };
+    return { goals, plan: ev.plan, earned: ev.earned, done: list(true).length, early: list(true).filter((g) => leftEarly(g, today)).length };
   }
 
   // Sugerencias del plan B: en la demo, una lista fija según el tipo de objetivo (sin IA)
@@ -88,7 +88,7 @@
 
     if (path === '/api/done' && method === 'GET') {
       const today = madridNow().date;
-      return ok({ goals: list(true).sort((a, b) => (a.ended < b.ended ? 1 : a.ended > b.ended ? -1 : 0)).map((g) => ({ ...g, habit: resumesAsHabit(g, today) })) });
+      return ok({ goals: list(true).sort((a, b) => (a.ended < b.ended ? 1 : a.ended > b.ended ? -1 : 0)).map((g) => ({ ...g, habit: resumesAsHabit(g, today), early: leftEarly(g, today) })) });
     }
 
     if (path === '/api/goals' && method === 'POST') {

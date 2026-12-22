@@ -18,6 +18,7 @@ export const RULES = {
   riskWeeks: 2,
   riskMiss: 5,       // …o (objetivos diarios) 5 días seguidos sin hacer
   pauseMin: 7,       // un parón más corto no cuenta como parón (sus días cuentan como normales)
+  earlyDays: 90,     // dejado pronto: terminado en los últimos 90 días sin llegar a los 66 en marcha (habitAge)
 };
 
 const T = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
@@ -143,6 +144,13 @@ export function endGoal(g, today) {
 export function resumeGoal(g, today) {
   const long = daysBetween(g.ended, today) >= RULES.pauseMin;
   return { ended: null, pauses: long ? [...(g.pauses || []), [g.ended, today]] : [...(g.pauses || [])] };
+}
+// Terminado hace poco y dejado pronto: menos de 66 días en marcha y sin ser hábito. Terminado el mismo día en que se creó
+// no cuenta (sería un error al crearlo). No mira los días marcados: /api/state lo calcula sin cargarlos.
+export function leftEarly(g, today) {
+  if (!g.ended || g.habit_since || daysBetween(g.ended, today) > RULES.earlyDays) return false;
+  const age = activeAge({ ...g, days: {} }, g.ended);
+  return age > 0 && age < RULES.habitAge;
 }
 // Un hábito terminado vuelve como hábito, salvo que al retomarlo ya estuviera en riesgo (entonces, como objetivo)
 export const resumesAsHabit = (g, today) => !!g.habit_since && !atRisk({ ...g, ...resumeGoal(g, today) }, today);
