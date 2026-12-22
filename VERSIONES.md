@@ -5,6 +5,7 @@ versión era un número único; la columna «Antes» da su equivalencia, reconst
 
 | Versión | Antes | Qué cambió |
 |---|---|---|
+| 3.21.1 | — | La hoja del objetivo cabe entera en el móvil, sin desplazar: la hora del aviso se cambia en su propia pantalla, «Terminar» y «Eliminar» van en una fila y «Camino a hábito» ocupa menos |
 | 3.21.0 | — | «Terminar objetivo»: sale de las pestañas, no avisa y libera su hueco, con todo su historial en «Terminados» (campana), de donde se puede retomar; lo que estuvo parado (7 días o más) no cuenta como fallo. «Camino a hábito» en la hoja de cada objetivo: qué le falta para pasar a hábito |
 | 3.20.0 | — | Días de descanso en Repasos, para los dos proyectos a la vez (hasta 3): sin agenda ni aviso, la racha no se rompe y lo que tocaba pasa al siguiente día. «Próximos días» y «Todo empezado» se los saltan |
 | 3.19.0 | — | Días de descanso en cada objetivo de menos de 7 días por semana: esos días no avisa (se pueden marcar igual). Caben como mucho 7 − N; si se suben los días y ya no caben, se elige cuáles quitar. En la pantalla principal, «Día de descanso» bajo «¿Cómo ha ido hoy?» |

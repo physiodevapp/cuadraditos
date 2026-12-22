@@ -452,9 +452,9 @@ button.cnt .chev{flex:none;width:20px;height:20px}
   .shb:not(.cols)>form{flex:1 0 auto;display:flex;flex-direction:column}
   .shb:not(.cols)>.sub:has(+.lab,+.swrow),.shb:not(.cols)>form>.sub:has(+.lab,+.swrow){margin-bottom:0}
   .shb:not(.cols)>.two:last-child,.shb:not(.cols)>form>.two:last-child,
-  .shb:not(.cols)>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.fin),.shb:not(.cols)>.wide:has(+.del:last-child){margin-top:auto}
+  .shb:not(.cols)>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.del:last-child),.shb:not(.cols)>form>.two:has(+.ends),.shb:not(.cols)>.wide:has(+.del:last-child){margin-top:auto}
   .shb:not(.cols)>:has(+.two:last-child),.shb:not(.cols)>form>:has(+.two:last-child),
-  .shb:not(.cols)>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.fin),.shb:not(.cols)>:has(+.wide+.del:last-child){margin-bottom:18px}
+  .shb:not(.cols)>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.del:last-child),.shb:not(.cols)>form>:has(+.two+.ends),.shb:not(.cols)>:has(+.wide+.del:last-child){margin-bottom:18px}
   .shb.cols .pbot.tdy{flex:1 0 auto;display:flex;flex-direction:column}
   .shb.cols .pbot.tdy>*{flex:none}
   .shb.cols .pbot.tdy>:last-child{margin-top:auto}
@@ -511,8 +511,25 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 .ctl button{width:44px;padding:0;font-size:22px;font-weight:600}
 
 /* 3.21.0: «Terminar objetivo», «Terminados» y «Camino a hábito» */
+/* 3.21.1: la hoja del objetivo cabe entera en el móvil: la hora, en su pantalla; Terminar y Eliminar, en una fila */
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.ends .del{margin:0;min-height:46px}
 .del.fin{color:var(--ink)}
-.del.fin+.del{margin-top:0}
+.remrow{position:relative;margin-top:12px}
+.shb .remrow .swrow{margin-top:0}
+.remrow .swrow>span{padding-right:86px}
+.hmb{position:absolute;right:60px;top:0;bottom:0;margin:auto 0;min-width:76px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:18px;font-weight:700}
+.swrow>span{min-width:0}
+.swrow small.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-height:800px){
+  #gform .swrow{margin-top:4px;min-height:48px;padding-top:2px;padding-bottom:2px}
+  #gform .remrow{margin-top:4px}
+  #gform .remrow .swrow{margin-top:0}
+  #gform .lab{margin:8px 0 4px}
+  #gform .two{margin-top:8px}
+  #gform .ends{margin-top:2px}
+  .shb:has(#gform){padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
 .shb .stats{margin-top:14px}
 .shb .stat b{font-size:26px}
 .shb .stat,.shb .hab.in,.hp{background:light-dark(var(--soft),var(--bg))}
@@ -533,13 +550,13 @@ button.cnt .chev{flex:none;width:20px;height:20px}
 i.cell{display:block;pointer-events:none}
 .cell.nil{visibility:hidden}
 .swrow.rt{border:1px solid var(--line);padding:6px 12px}
-.hp{display:block;width:100%;margin-top:10px;padding:10px 12px 11px;border:0;border-radius:12px;text-align:left}
+.hp{display:block;width:100%;min-height:48px;margin-top:8px;padding:9px 12px 10px;border:0;border-radius:12px;text-align:left}
 .hp>span{display:flex;align-items:center;gap:6px;font-size:15px;line-height:1.3}
 .hp b{flex:1;font-weight:600}
 .hp em{font-style:normal;font-weight:600;color:var(--acc);white-space:nowrap}
+.hp em.lo{color:var(--warn)}
 .hp .chev{flex:none;width:18px;height:18px;color:var(--mute);margin-right:-4px}
-.hp i{display:block;height:6px;margin:8px 0 7px;border-radius:3px;background:linear-gradient(var(--acc),var(--acc)) 0 0/var(--p) 100% no-repeat,var(--l0)}
-.hp small{display:block;font-size:14px;line-height:1.3;color:var(--mute)}
+.hp i{display:block;height:6px;margin-top:7px;border-radius:3px;background:linear-gradient(var(--acc),var(--acc)) 0 0/var(--p) 100% no-repeat,var(--l0)}
 .pd em svg{width:18px;height:18px;vertical-align:-4px;margin-right:4px}
 
 /* ---------- Pantalla de apertura ----------
@@ -666,7 +683,7 @@ let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.21.0';
+const VERSION='3.21.1';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -1201,7 +1218,7 @@ function slide(dir){const b=$('shb');b.classList.remove('nf','nb');void b.offset
 function step(dir){renderSheet();afterSheet();slide(dir);$('sheet').focus({preventScroll:true})}
 // ¿Hay adónde volver? (las mismas condiciones que goBack)
 function canBack(){
-  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='fin'||SH.view==='hab'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
+  return SH.kind==='rep'&&(SH.leg||SH.pt!=null||SH.list||SH.rit)||SH.kind==='repset'&&!!SH.view||SH.kind==='goal'&&(SH.view==='planb'||SH.view==='rest'||SH.view==='hora'||SH.view==='fin'||SH.view==='hab'||SH.confirm)||SH.kind==='done'||SH.kind==='other'&&!!byId(SH.goalId);
 }
 // Adónde se vuelve, para la fila «←» del panel de escritorio
 function backLabel(){
@@ -1220,6 +1237,7 @@ function goBack(){
   if(SH.kind==='repset'&&SH.view){prjBack();return true}
   if(SH.kind==='goal'&&SH.view==='planb'){pbClose(false);return true}
   if(SH.kind==='goal'&&SH.view==='rest'){restClose(false);return true}
+  if(SH.kind==='goal'&&SH.view==='hora'){hourClose(false);return true}
   if(SH.kind==='goal'&&(SH.view==='fin'||SH.view==='hab')){SH.view=null;step(-1);return true}
   if(SH.kind==='done'){
     if(SH.del){SH.del=false;step(-1)}
@@ -1250,7 +1268,7 @@ function closeSheet(){
   opener=null;
 }
 function renderSheet(){
-  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.confirm?confirmHTML():goalHTML();
+  $('shb').innerHTML=SH.kind==='rep'?repHTML():SH.kind==='repset'?(SH.view==='prj'?prjHTML():SH.view==='prjs'?prjsHTML():SH.view==='rest'?restHTML():repSetHTML()):SH.kind==='push'?pushHTML():SH.kind==='levels'?levelsHTML():SH.kind==='plan'?planHTML():SH.kind==='how'?howHTML():SH.kind==='other'?otherHTML():SH.kind==='done'?doneHTML():SH.view==='fin'?finHTML():SH.view==='hab'?habHTML():SH.view==='planb'?planBHTML():SH.view==='rest'?restHTML():SH.view==='hora'?hourHTML():SH.confirm?confirmHTML():goalHTML();
   const lv=SH.kind==='rep'&&SH.list&&SH.pt==null&&!SH.leg,L=lv&&LISTS[SH.p];
   const hoy=SH.kind==='rep'&&!SH.list&&SH.pt==null&&!SH.leg&&!SH.rit;
   $('shb').classList.toggle('cols',SH.kind==='push'||SH.kind==='done'&&!SH.dg||lv||hoy);
@@ -1260,7 +1278,7 @@ function renderSheet(){
 }
 function afterSheet(first){
   const sh=$('sheet');
-  if(((SH.kind==='goal'&&!SH.confirm&&!SH.view)||SH.kind==='repset'&&!SH.view)&&SH.on)placeWheels();
+  if(SH.kind==='goal'&&SH.view==='hora'||SH.kind==='repset'&&!SH.view&&SH.on)placeWheels();
   if(SH.kind==='rep'&&SH.lim)placeDateWheels();
   placeDoneGrid();
   remHint();fitSheet();
@@ -1282,7 +1300,17 @@ function pushHTML(){
   return `<div class="pfix"><h2 id="shTitle">Avisos y tema</h2><p class="lab2 first" id="thLab">Tema</p><div class="seg" role="radiogroup" aria-labelledby="thLab">${seg}</div><p class="lab2">Avisos</p><p class="sub">${t}</p>${btns}</div>${list?`<div class="plist">${list}</div>`:''}${S.done?`<div class="pfix">${doneRow('Terminados')}</div>`:''}`;
 }
 const remLab=()=>'Avisarme';
-const remSub=()=>!SH.on?'Sin aviso':SH.kind==='repset'?'Uno al día, si queda algo por repasar'+(SH.rest?' · '+restNever(SH.rest):''):byId(SH.goalId)?.habit_since?'En pausa mientras sea hábito':SH.pw<7?'Hasta cumplir la semana, si falta hoy'+(SH.rest?' · '+restNever(SH.rest):''):'Si a esa hora aún no lo has marcado';
+const remSub=()=>!SH.on?'Sin aviso':SH.kind==='repset'?'Uno al día, si queda algo por repasar'+(SH.rest?' · '+restNever(SH.rest):''):byId(SH.goalId)?.habit_since?'En pausa por ser hábito':noPush()?'Activa los avisos (campana)':SH.pw<7?'Hasta cumplir la semana':'Si aún no lo has marcado';
+const noPush=()=>pushOK()&&!$('bell').classList.contains('on');
+// La hora del aviso de un objetivo (3.21.1): se ve en su fila y, al tocarla, se cambia en esta pantalla
+function hourHTML(){
+  return `<form id="hrform" novalidate><h2 id="shTitle">Hora del aviso</h2><p class="sub">${SH.pw<7?'Hasta cumplir la semana, si ese día aún no lo has marcado.':'Solo si a esa hora aún no lo has marcado.'}</p>
+<div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
+<div class="wheels"><div class="band"></div>${wheelHTML('wh','Hora',24,1)}<span class="colon">:</span>${wheelHTML('wm','Minutos',12,5)}</div>
+<div class="two"><button type="button" data-x="hrCancel">Cancelar</button><button class="ok" type="submit">Aceptar</button></div></form>`;
+}
+function hourOpen(){if($('gname'))SH.name=$('gname').value;SH.hv=SH.val;SH.view='hora';step(1)}
+function hourClose(ok){if(!ok)SH.val=SH.hv;SH.view=null;step(-1)}
 function goalHTML(){
   const g=byId(SH.goalId),p=S.plan;
   let sub;
@@ -1296,15 +1324,10 @@ function goalHTML(){
 <p class="lab" id="pwLab">Días por semana · <span id="pwTxt">${pwText(SH.pw)}</span></p>
 <div class="seg seven" role="radiogroup" aria-labelledby="pwLab">${[1,2,3,4,5,6,7].map(n=>`<button type="button" role="radio" data-pw="${n}" aria-checked="${SH.pw===n}">${n}</button>`).join('')}</div>
 ${restRowHTML()}
-<button type="button" class="swrow" data-x="planb" aria-haspopup="dialog"><span>Cómo lo haces<small>${esc(pbSummary())}</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-<button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span><span id="remLab">${remLab()}</span><small id="remSub">${remSub()}</small></span><i class="knob"></i></button>
-<div id="remBox"${SH.on?'':' hidden'}>
-<div class="big" id="big" aria-hidden="true">${esc(SH.val)}</div>
-<div class="wheels"><div class="band"></div>${wheelHTML('wh','Hora',24,1)}<span class="colon">:</span>${wheelHTML('wm','Minutos',12,5)}</div>
-<p class="hint" id="remHint" hidden>Para recibirlo, activa los avisos (campana).</p>
-</div>
+<button type="button" class="swrow" data-x="planb" aria-haspopup="dialog"><span>Cómo lo haces<small class="one">${esc(pbSummary())}</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+<div class="remrow"><button type="button" class="swrow" id="remSw" role="switch" aria-checked="${SH.on}"><span><span id="remLab">${remLab()}</span><small id="remSub">${remSub()}</small></span><i class="knob"></i></button><button type="button" class="hmb" id="remTime" data-x="hour" aria-label="Hora del aviso: ${esc(SH.val)}" aria-haspopup="dialog"${SH.on?'':' hidden'}>${esc(SH.val)}</button></div>
 <div class="two"><button type="button" data-x="cancel">Cancelar</button><button class="ok" type="submit">Guardar</button></div>
-${g?'<button type="button" class="del fin" data-x="askEnd">Terminar objetivo</button><button type="button" class="del" data-x="askDel">Eliminar objetivo</button>':''}
+${g?'<div class="ends"><button type="button" class="del fin" data-x="askEnd" aria-label="Terminar objetivo">Terminar</button><button type="button" class="del" data-x="askDel" aria-label="Eliminar objetivo">Eliminar</button></div>':''}
 </form>`;
 }
 // Fila «Días de descanso ›» de la hoja del objetivo (con 7 días por semana no queda ninguno)
@@ -1378,7 +1401,7 @@ async function refreshProg(id){
   }catch(e){}
 }
 // «Camino a hábito»: las cuatro condiciones de habitReady (src/rules.js), que calcula el servidor (g.prog). La fila de la
-// hoja del objetivo solo enseña la que más falta; al tocarla, las cuatro. Los porcentajes, hacia abajo: 89,6 no es 90.
+// hoja del objetivo solo enseña la que más falta (o que va flojo); al tocarla, las cuatro. Los porcentajes, hacia abajo: 89,6 no es 90.
 const fl=r=>Math.floor(r*100+1e-9);
 const HAB={days:66,done:30,rate:.9};
 function habRow(g){
@@ -1386,14 +1409,13 @@ function habRow(g){
   const okA=h.age>=HAB.days,okS=h.done>=HAB.done,okR=h.rate!=null&&h.rate>=HAB.rate;
   // Con pocos días por semana, lo que más tarda son los 30 días hechos
   const byS=!okS&&(HAB.done-h.done)/g.per_week*7>HAB.days-h.age;
-  let t,w,n=h.rate==null?'Aún sin porcentaje: es la primera semana':okR?`Vas al ${fl(h.rate)}\u00a0% (hace falta el 90\u00a0%)`:`Vas al ${fl(h.rate)}\u00a0%, hace falta el 90\u00a0%`;
-  if(h.risk&&h.rate!=null)n=`Va flojo estos días · ${fl(h.rate)}\u00a0% de 90\u00a0%`;
+  let t,w;
   if(byS){t=`${h.done} de ${HAB.done} días hechos`;w=h.done/HAB.done}
   else if(!okA){t=`${h.age} de ${HAB.days} días`;w=h.age/HAB.days}
-  else if(!okR){t=h.rate==null?'Sin datos':`Vas al ${fl(h.rate)}\u00a0%`;w=h.rate||0;n='Falta llegar al 90\u00a0% en 8 semanas'}
-  else if(h.risk){t='Casi';w=.97;n='Solo falta recuperar el ritmo de estos días'}
-  else{t='Conseguido';w=1;n='Pasa a hábito al volver a abrir la app'}
-  return `<button type="button" class="hp" id="habRow" data-x="habit" aria-haspopup="dialog"><span><b>Camino a hábito</b><em>${t}</em>${CHEV}</span><i style="--p:${Math.round(w*100)}%"></i><small>${n}</small></button>`;
+  else if(!okR){t=h.rate==null?'Sin datos':`Vas al ${fl(h.rate)}\u00a0% de 90\u00a0%`;w=(h.rate||0)/HAB.rate}
+  else{t='Conseguido';w=1}
+  if(h.risk)t='Va flojo';
+  return `<button type="button" class="hp" id="habRow" data-x="habit" aria-haspopup="dialog"><span><b>Camino a hábito</b><em${h.risk?' class="lo"':''}>${t}</em>${CHEV}</span><i style="--p:${Math.round(w*100)}%"></i></button>`;
 }
 function habHTML(){
   const h=byId(SH.goalId)?.prog;if(!h)return '<h2 id="shTitle">Sin datos</h2>';
@@ -1487,7 +1509,7 @@ async function refreshPlan(){
 // ---------- Plan B: forma habitual y alternativas que también valen ----------
 function pbSummary(){
   const n=SH.alts.length;
-  if(!SH.usual&&!n)return 'Plan B: qué vale si un día no puedes como siempre';
+  if(!SH.usual&&!n)return 'Plan B para los días difíciles';
   return (SH.usual||'Como siempre')+(n?` · ${n} ${n===1?'alternativa':'alternativas'}`:' · sin alternativas');
 }
 function planBHTML(){
@@ -2058,7 +2080,7 @@ function onWheelScroll(){
   if(wheelRaf)return;
   wheelRaf=requestAnimationFrame(()=>{
     wheelRaf=0;if($('wd')){onDateScroll();return}
-    const wh=$('wh'),wm=$('wm');if(!wh||!SH.on)return;
+    const wh=$('wh'),wm=$('wm');if(!wh)return;
     const h=wIdx(wh),mi=wIdx(wm);markWheel(wh,h,1);markWheel(wm,mi,5);
     const v=p2(h)+':'+p2(mi*5);
     // Una hora antigua que no sea múltiplo de 5 se respeta mientras no se toquen las ruedas
@@ -2068,7 +2090,7 @@ function onWheelScroll(){
 }
 function remHint(){
   const h=$('remHint');if(!h)return;
-  h.hidden=!(SH.on&&pushOK()&&!$('bell').classList.contains('on'))||!!byId(SH.goalId)?.habit_since;
+  h.hidden=!(SH.on&&noPush());
 }
 async function saveGoalSheet(){
   const inp=$('gname'),name=inp.value.trim();
@@ -2220,9 +2242,10 @@ document.addEventListener('click',e=>{
   if(b.id==='goToday'){sel=today();render();scrollEnd();return}
   if(b.id==='undo'&&toastFn&&!$('toast').dataset.dragged){const f=toastFn;hideToast();f();return}
   if(b.id==='remSw'){
-    SH.on=!SH.on;b.setAttribute('aria-checked',SH.on);$('remBox').hidden=!SH.on;
-    $('remSub').textContent=remSub();
-    if(SH.on)placeWheels();remHint();fitSheet();return;
+    SH.on=!SH.on;b.setAttribute('aria-checked',SH.on);$('remSub').textContent=remSub();
+    if($('remTime'))$('remTime').hidden=!SH.on;
+    else{$('remBox').hidden=!SH.on;if(SH.on)placeWheels();remHint()}
+    fitSheet();return;
   }
   if(b.dataset.dn&&SH.kind==='done'){SH.ly=document.querySelector('.plist')?.scrollTop||0;SH.dg=b.dataset.dn;step(1);return}
   const x=b.dataset.x;
@@ -2235,6 +2258,8 @@ document.addEventListener('click',e=>{
   else if(x==='prjFix'&&SH.kind==='rep')prjOpen(SH.p,'rep');
   else if(x==='planb')pbOpen();
   else if(x==='rest')restOpen();
+  else if(x==='hour')hourOpen();
+  else if(x==='hrCancel')hourClose(false);
   else if(x==='rsCancel')restClose(false);
   else if(x==='addAlt'){SH.pbUsual=$('pbu').value;addAlt()}
   else if(x==='pbCancel')pbClose(false);
@@ -2271,7 +2296,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='gname'){SH.name=e.target.value;e.target.classList.remove('bad')}
   if(e.target.id==='rq'&&SH.kind==='rep'){SH.q=e.target.value;updSearch()}
 });
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet();else if(e.target.id==='pbform')pbClose(true);else if(e.target.id==='rsform'){if(restN(SH.rsRest)<=restMax())restClose(true)}else if(e.target.id==='pjform')prjSave()});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='gform')saveGoalSheet();else if(e.target.id==='pbform')pbClose(true);else if(e.target.id==='hrform')hourClose(true);else if(e.target.id==='rsform'){if(restN(SH.rsRest)<=restMax())restClose(true)}else if(e.target.id==='pjform')prjSave()});
 document.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('wheel'))onWheelScroll()},true);
 document.addEventListener('keydown',e=>{
   const w=e.target.closest&&e.target.closest('.wheel');
