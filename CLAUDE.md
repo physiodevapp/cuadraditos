@@ -63,6 +63,10 @@ app en español de España, 24 h).
   de 10, hueco libre y ninguno flojo; 409 `{reason, plan}`), pero un hábito vuelve como hábito y solo le cuenta el tope, salvo que al
   volver ya fuera flojo (`resumesAsHabit()`). «Deshacer» usa las mismas rutas: el mismo día no importa si otro va flojo, y deshacer un
   «retomar» deja la fecha en que se terminó (`endGoal()`).
+- **Recordatorio al crear otro** (3.22.0): `/api/state` da `early`, cuántos terminados se dejaron pronto (`leftEarly()`: terminados en los últimos
+  90 días, `RULES.earlyDays`, sin ser hábito y con menos de 66 días en marcha; terminado el mismo día en que se creó, no cuenta; los eliminados tampoco),
+  sin cargar sus días. Con 2 o más, en «Nuevo objetivo» la fila «Retomar uno terminado» pasa a «¿Y si retomas uno?» con el
+  número (`backRow()`). Solo recuerda: nunca bloquea ni pide confirmación, porque terminar es libre.
 - **Camino a hábito** (3.21.0): `/api/state` da en cada objetivo `prog` (`progress()`: días en marcha, días hechos, porcentaje de 8 y de 4
   semanas, si va flojo). Solo se enseña; las reglas y el paso automático a hábito no cambian.
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
@@ -133,7 +137,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.21.1`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.21.1»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.22.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.22.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 

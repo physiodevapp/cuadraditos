@@ -675,12 +675,12 @@ const today=()=>key(new Date());
 const p2=n=>String(n).padStart(2,'0');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('cd.rep'),done:store.get('cd.done')||0};
+let S={goals:store.get('cd.goals')||[],plan:store.get('cd.plan'),rep:store.get('cd.rep'),done:store.get('cd.done')||0,early:store.get('cd.early')||0};
 let active=store.get('cd.active');
 let VAPID=store.get('cd.vapid');
 // Versión de la app (MAYOR.MENOR.ARREGLO; criterio en CLAUDE.md, historial en VERSIONES.md): igual que
 // CACHE en sw.js y APP_VERSION en src/worker.js (lo comprueba npm test)
-const VERSION='3.21.1';
+const VERSION='3.22.0';
 // ¿a es más nueva que b? Compara número a número («3.10.0» es más nueva que «3.9.2»)
 function newer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
 const DESK=matchMedia('(min-width:760px) and (hover:hover) and (pointer:fine)');
@@ -696,7 +696,7 @@ function repGoal(){
 }
 const goal=()=>(active===REP&&repGoal())||S.goals.find(g=>g.id===active)||S.goals[0]||repGoal()||null;
 const byId=id=>S.goals.find(g=>g.id===id)||null;
-const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active);store.set('cd.plan',S.plan);store.set('cd.rep',S.rep);store.set('cd.done',S.done)};
+const cache=()=>{store.set('cd.goals',S.goals);store.set('cd.active',active);store.set('cd.plan',S.plan);store.set('cd.rep',S.rep);store.set('cd.done',S.done);store.set('cd.early',S.early)};
 
 // ---------- API ----------
 async function api(method,path,body){
@@ -721,7 +721,7 @@ async function load(){
     const was=Object.fromEntries(S.goals.map(g=>[g.id,!!g.habit_since])),msgs=[];
     for(const g of j.goals)if(g.id in was&&was[g.id]!==!!g.habit_since)msgs.push(g.habit_since?`«${g.name}» ya es un hábito`:`«${g.name}» vuelve a ser objetivo`);
     if(j.earned)msgs.push('Has ganado un hueco nuevo');
-    S.goals=j.goals;S.plan=j.plan;S.done=j.done||0;S.rep=j.repasos||null;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
+    S.goals=j.goals;S.plan=j.plan;S.done=j.done||0;S.early=j.early||0;S.rep=j.repasos||null;VAPID=j.vapid;store.set('cd.vapid',VAPID);loaded=true;cache();
     const em=etaMsg();if(em)msgs.push(em);
     if(msgs.length)showToast(msgs.join(' · '));
     checkVersion(j.version);
@@ -1154,7 +1154,7 @@ const doneOf=id=>(DONE||[]).find(g=>g.id===id)||null;
 function loadDone(){return doneReq||=api('GET','/api/done').then(j=>{DONE=j.goals;if(SH.kind==='done'&&!SH.del){const l=document.querySelector('.plist'),y=l?.scrollTop||0;renderSheet();afterSheet();const n=document.querySelector('.plist');if(n)n.scrollTop=y}}).catch(()=>{}).finally(()=>{doneReq=null})}
 // El servidor devuelve el estado nuevo al terminar o retomar
 function takeState(j,id){
-  S.goals=j.goals;S.plan=j.plan;S.done=j.done;DONE=null;
+  S.goals=j.goals;S.plan=j.plan;S.done=j.done;S.early=j.early||0;DONE=null;
   active=j.goals.some(g=>g.id===id)?id:S.goals[0]?.id||null;sel=today();cache();render();scrollEnd();
   return j.earned?' · Has ganado un hueco nuevo':'';
 }
@@ -1171,9 +1171,10 @@ async function resumeGoal(g,undo){
   }catch(e){if(e.data?.plan){S.plan=e.data.plan;cache()}showToast('No se ha retomado: '+e.message)}
 }
 async function deleteDone(g){
+  const e=g.early?1:0;
   try{
-    await api('DELETE','/api/goals/'+g.id);S.done=Math.max(0,S.done-1);DONE=null;cache();
-    showToast(`«${g.name}» eliminado`,async()=>{try{await api('POST','/api/goals/'+g.id+'/restore');S.done++;DONE=null;cache()}catch(e){showToast('No se pudo recuperar: '+e.message)}});
+    await api('DELETE','/api/goals/'+g.id);S.done=Math.max(0,S.done-1);S.early=Math.max(0,S.early-e);DONE=null;cache();
+    showToast(`«${g.name}» eliminado`,async()=>{try{await api('POST','/api/goals/'+g.id+'/restore');S.done++;S.early+=e;DONE=null;cache()}catch(e){showToast('No se pudo recuperar: '+e.message)}});
   }catch(e){showToast('No se ha eliminado: '+e.message)}
 }
 // Abrir «Terminados» desde la campana o el «+»: con la lista ya pedida, al momento; si no, espera como mucho 0,6 s
@@ -1316,7 +1317,7 @@ function goalHTML(){
   else{const free=p?Math.max(0,p.slots-p.used):0;sub='Un cuadrado por cada día que lo cumplas.'+(p?` Te ${free===1?'queda 1 hueco libre':`quedan ${free} huecos libres`}.`:'')}
   const hab=g&&g.habit_since?`<p class="hab">${HABIT}<span><b>Hábito desde el ${esc(fmt(g.habit_since,true))}</b>No ocupa hueco ni te avisa. Si lo dejas unos días, vuelve a ser objetivo.</span></p>`:'';
   return `<form id="gform" novalidate autocomplete="off">
-<h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>${hab}${g?habRow(g):S.done?doneRow('Retomar uno terminado'):''}
+<h2 id="shTitle">${g?'Objetivo':'Nuevo objetivo'}</h2><p class="sub">${esc(sub)}</p>${hab}${g?habRow(g):S.done?backRow():''}
 <label class="lab" for="gname">Nombre</label>
 <input id="gname" maxlength="60" enterkeyhint="done" placeholder="Ej.: Estudiar 30 min" value="${esc(SH.name)}">
 <p class="lab" id="pwLab">Días por semana · <span id="pwTxt">${pwText(SH.pw)}</span></p>
@@ -1432,6 +1433,8 @@ const WARN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const boxHTML=(ok,b,t)=>`<p class="hab in${ok?'':' wn'}">${ok?HABIT:WARN}<span><b>${b}</b>${t}</span></p>`;
 const nDone=g=>Object.values(g.days).filter(v=>v>0).length;
 const doneRow=t=>`<button type="button" class="swrow${t==='Terminados'?'':' rt'}" data-x="done" aria-haspopup="dialog"><span>${t}<small>${cuantos(S.done,'objetivo','objetivos')} ${t==='Terminados'?'con su historial':'en «Terminados»'}</small></span>${CHEV}</button>`;
+// En «Nuevo objetivo»: «Retomar uno terminado» o, si se han dejado 2 o más pronto (S.early, leftEarly en src/rules.js), un recordatorio suave en la misma fila (3.22.0)
+const backRow=()=>S.early<2?doneRow('Retomar uno terminado'):`<button type="button" class="swrow rt" data-x="done" aria-haspopup="dialog"><span>¿Y si retomas uno?<small>En 3 meses has dejado ${S.early} objetivos antes de que fueran hábito</small></span>${CHEV}</button>`;
 // «Terminar o eliminar ›» de la hoja del objetivo (3.21.1): las dos salidas, con lo que hace cada una. Las dos piden confirmar
 function leaveHTML(){
   const g=byId(SH.goalId),row=(x,a,b,c)=>`<button type="button" class="swrow rt${c}" data-x="${x}" aria-haspopup="dialog"><span>${a}<small>${b}</small></span>${CHEV}</button>`;

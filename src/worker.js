@@ -2,11 +2,11 @@
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
-import { evaluate, monday, weekTarget, progress, endGoal, resumeGoal, resumeBlock, resumesAsHabit, validRest, restOn } from './rules.js';
+import { evaluate, monday, weekTarget, progress, endGoal, resumeGoal, resumeBlock, resumesAsHabit, leftEarly, validRest, restOn } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText, searchPoints, suggestProjectName } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista, genAgenda, validRepRest, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
 
-const APP_VERSION = '3.21.1';
+const APP_VERSION = '3.22.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -95,7 +95,8 @@ function parsePauses(v) { try { const a = JSON.parse(v || '[]'); return Array.is
 
 // Objetivos con sus días, aplicando las reglas de constancia (rules.js): guarda los cambios
 // de hábito y los huecos ganados, y devuelve el plan (huecos, si se puede añadir otro…).
-// Los terminados no entran (ni cuentan para nada): solo cuántos hay (done); su historial va aparte, en /api/done.
+// Los terminados no entran (ni cuentan para nada): solo cuántos hay (done) y cuántos se dejaron pronto
+// (early, leftEarly: para recordarlo al crear otro), sin cargar sus días; su historial va aparte, en /api/done.
 async function ownerState(env, owner) {
   const today = madridNow().date;
   const goals = await loadGoals(env, owner, 0);
@@ -110,8 +111,9 @@ async function ownerState(env, owner) {
       .bind(owner, ev.acc.slots, ev.acc.slot_at).run();
   }
   for (const g of goals) g.prog = progress(g, today);
-  const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM goals WHERE owner = ?1 AND deleted_at IS NULL AND ended IS NOT NULL').bind(owner).first('n');
-  return { goals, plan: ev.plan, earned: ev.earned, done };
+  const ended = (await env.DB.prepare('SELECT created, ended, habit_since, pauses FROM goals WHERE owner = ?1 AND deleted_at IS NULL AND ended IS NOT NULL').bind(owner).all()).results;
+  const early = ended.filter((g) => leftEarly({ ...g, pauses: parsePauses(g.pauses) }, today)).length;
+  return { goals, plan: ev.plan, earned: ev.earned, done: ended.length, early };
 }
 
 // Plan B: forma habitual (texto corto o null) y hasta 4 alternativas que también valen
@@ -134,13 +136,13 @@ async function api(req, env, url, owner) {
   const m = req.method;
 
   if (path === '/api/state' && m === 'GET') {
-    const { goals, plan, earned, done } = await ownerState(env, owner);
+    const { goals, plan, earned, done, early } = await ownerState(env, owner);
     const today = madridNow().date;
     // Repasos: solo para el dueño (ajustes.dueno). Si falla (p. ej., tablas aún sin crear), la app sigue sin ellos.
     let repasos;
     try { const aj = await readAjustes(env); if (aj.dueno === owner) repasos = await repState(env, today, aj); }
     catch (e) { console.log('Repasos no disponibles', String(e)); }
-    return json({ goals, plan, earned, done, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
+    return json({ goals, plan, earned, done, early, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
   }
 
   // «Lo que viene» de un proyecto de repasos: todos sus puntos por grupos (solo el dueño; se pide al abrir esa hoja)
@@ -258,11 +260,11 @@ async function api(req, env, url, owner) {
     return json({ ok: true });
   }
 
-  // «Terminados»: con todo su historial, los últimos primero. habit: volvería como hábito, sin ocupar hueco
+  // «Terminados»: con todo su historial, los últimos primero. habit: volvería como hábito, sin ocupar hueco; early: dejado pronto
   if (path === '/api/done' && m === 'GET') {
     const today = madridNow().date;
     const goals = (await loadGoals(env, owner, 1)).sort((a, b) => (a.ended < b.ended ? 1 : a.ended > b.ended ? -1 : 0));
-    return json({ goals: goals.map((g) => ({ ...g, habit: resumesAsHabit(g, today) })) });
+    return json({ goals: goals.map((g) => ({ ...g, habit: resumesAsHabit(g, today), early: leftEarly(g, today) })) });
   }
 
   if (path === '/api/goals' && m === 'POST') {

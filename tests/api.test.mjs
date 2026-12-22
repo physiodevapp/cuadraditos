@@ -347,6 +347,33 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   sql.prepare('DELETE FROM subs WHERE owner = ?').run(E); sql.prepare('DELETE FROM goals WHERE owner = ?').run(E);
 }
 
+// ---------- Recordatorio: objetivos dejados pronto ----------
+{
+  const { addDays, leftEarly } = await import(ROOT + 'src/rules.js');
+  const T = '2026-12-22', g = (age, ago, x = {}) => ({ created: addDays(T, -ago - age), ended: addDays(T, -ago), habit_since: null, pauses: [], ...x });
+  assert.ok(leftEarly(g(65, 0), T)); assert.ok(!leftEarly(g(66, 0), T), '66 días en marcha: ya no es pronto');
+  assert.ok(leftEarly(g(20, 90), T)); assert.ok(!leftEarly(g(20, 91), T), 'hace más de 90 días');
+  assert.ok(!leftEarly(g(0, 5), T), 'creado y terminado el mismo día');
+  assert.ok(!leftEarly(g(30, 5, { habit_since: '2026-12-01' }), T), 'un hábito no cuenta');
+  assert.ok(!leftEarly({ ...g(20, 5), ended: null }, T), 'en marcha');
+  const p = g(100, 10); assert.ok(leftEarly({ ...p, pauses: [[addDays(p.created, 10), addDays(p.created, 50)]] }, T), 'lo parado no cuenta como en marcha');
+  // En la API: cuántos hay, sin los eliminados ni los de otra persona, y sin impedir crear otro
+  const E = 'pronto@x.com', C = (m, p, b) => call(m, p, b, E), early = async () => (await C('GET', '/api/state')).j.early;
+  const ids = []; for (const name of ['Uno', 'Dos', 'Tres']) ids.push((await C('POST', '/api/goals', { name })).j.id);
+  assert.equal(await early(), 0);
+  sql.prepare('UPDATE goals SET created = ? WHERE owner = ?').run(addDays(today, -10), E);
+  assert.equal((await C('POST', `/api/goals/${ids[0]}/end`)).j.early, 1);
+  assert.equal((await C('POST', `/api/goals/${ids[1]}/end`)).j.early, 2);
+  assert.deepEqual((await C('GET', '/api/done')).j.goals.map((x) => x.early), [true, true]);
+  await C('DELETE', '/api/goals/' + ids[1]); assert.equal(await early(), 1);
+  await C('POST', `/api/goals/${ids[1]}/restore`); assert.equal(await early(), 2);
+  sql.prepare("UPDATE goals SET pauses = 'roto' WHERE id = ?").run(ids[1]); assert.equal(await early(), 2);
+  assert.equal((await C('POST', `/api/goals/${ids[0]}/resume`)).j.early, 1, 'retomado, deja de contar');
+  sql.prepare('UPDATE goals SET created = ? WHERE id = ?').run(today, ids[0]); sql.prepare('UPDATE goals SET created = ? WHERE id = ?').run(today, ids[2]);
+  assert.equal((await C('POST', '/api/goals', { name: 'Cuatro' })).status, 201);
+  sql.prepare('DELETE FROM goals WHERE owner = ?').run(E);
+}
+
 // ---------- Plan B: forma habitual, alternativas y con cuál se hizo cada día ----------
 {
   const id = (await call('GET', '/api/state')).j.goals[0].id;
