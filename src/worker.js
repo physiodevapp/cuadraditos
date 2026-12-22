@@ -2,11 +2,11 @@
 // Todo el dominio va detrás de Cloudflare Access; el Worker comprueba además la firma
 // del token de Access en cada llamada a /api (y saca de ahí el correo = dueño de los datos).
 import { sendPush, validEndpoint, validKeys, unb64u } from './push.js';
-import { evaluate, monday, weekTarget, validRest, restOn } from './rules.js';
+import { evaluate, monday, weekTarget, progress, endGoal, resumeGoal, resumeBlock, resumesAsHabit, validRest, restOn } from './rules.js';
 import { suggestAlternatives, judgeRename, sameText, searchPoints, suggestProjectName } from './ai.js';
 import { readAjustes, setAjuste, repState, repCron, repLista, genAgenda, validRepRest, DATE_RE, PROJECT_URL, projIds, projInfo, nameClash } from './repasos.js';
 
-const APP_VERSION = '3.20.0';
+const APP_VERSION = '3.21.0';
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PUBLIC_PATHS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/icon-badge.png']);
@@ -73,23 +73,32 @@ const NO_ADD = {
   slots: 'No te quedan huecos libres',
 };
 
-// Objetivos con sus días, aplicando las reglas de constancia (rules.js): guarda los cambios
-// de hábito y los huecos ganados, y devuelve el plan (huecos, si se puede añadir otro…).
-async function ownerState(env, owner) {
-  const today = madridNow().date;
+// Objetivos de una persona con sus días: en marcha (ended = 0) o terminados (1)
+async function loadGoals(env, owner, ended) {
   const goals = (await env.DB.prepare(
-    'SELECT id, name, created, reminder, per_week, rest, habit_since, usual, alts FROM goals WHERE owner = ?1 AND deleted_at IS NULL ORDER BY sort, created, id'
-  ).bind(owner).all()).results;
+    'SELECT id, name, created, reminder, per_week, rest, habit_since, usual, alts, ended, pauses FROM goals WHERE owner = ?1 AND deleted_at IS NULL AND (ended IS NOT NULL) = ?2 ORDER BY sort, created, id'
+  ).bind(owner, ended).all()).results;
   const days = (await env.DB.prepare(
-    'SELECT d.goal_id, d.day, d.level, d.how FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL'
-  ).bind(owner).all()).results;
+    'SELECT d.goal_id, d.day, d.level, d.how FROM days d JOIN goals g ON g.id = d.goal_id WHERE g.owner = ?1 AND g.deleted_at IS NULL AND (g.ended IS NOT NULL) = ?2'
+  ).bind(owner, ended).all()).results;
   const byId = Object.fromEntries(goals.map((g) => [g.id, g]));
-  for (const g of goals) { g.days = {}; g.hows = {}; g.alts = parseAlts(g.alts); }
+  for (const g of goals) { g.days = {}; g.hows = {}; g.alts = parseAlts(g.alts); g.pauses = parsePauses(g.pauses); }
   for (const d of days) {
     const g = byId[d.goal_id]; if (!g) continue;
     g.days[d.day] = d.level;
     if (d.how) g.hows[d.day] = d.how;
   }
+  return goals;
+}
+const goalDays = async (env, id) => Object.fromEntries((await env.DB.prepare('SELECT day, level FROM days WHERE goal_id = ?1').bind(id).all()).results.map((d) => [d.day, d.level]));
+function parsePauses(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+
+// Objetivos con sus días, aplicando las reglas de constancia (rules.js): guarda los cambios
+// de hábito y los huecos ganados, y devuelve el plan (huecos, si se puede añadir otro…).
+// Los terminados no entran (ni cuentan para nada): solo cuántos hay (done); su historial va aparte, en /api/done.
+async function ownerState(env, owner) {
+  const today = madridNow().date;
+  const goals = await loadGoals(env, owner, 0);
   const acc = await env.DB.prepare('SELECT slots, slot_at FROM accounts WHERE owner = ?1').bind(owner).first();
   const ev = evaluate(goals, acc, today);
   for (const [id, since] of Object.entries(ev.habits)) {
@@ -100,7 +109,9 @@ async function ownerState(env, owner) {
     await env.DB.prepare('INSERT INTO accounts (owner, slots, slot_at) VALUES (?1, ?2, ?3) ON CONFLICT (owner) DO UPDATE SET slots = excluded.slots, slot_at = excluded.slot_at')
       .bind(owner, ev.acc.slots, ev.acc.slot_at).run();
   }
-  return { goals, plan: ev.plan, earned: ev.earned };
+  for (const g of goals) g.prog = progress(g, today);
+  const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM goals WHERE owner = ?1 AND deleted_at IS NULL AND ended IS NOT NULL').bind(owner).first('n');
+  return { goals, plan: ev.plan, earned: ev.earned, done };
 }
 
 // Plan B: forma habitual (texto corto o null) y hasta 4 alternativas que también valen
@@ -123,13 +134,13 @@ async function api(req, env, url, owner) {
   const m = req.method;
 
   if (path === '/api/state' && m === 'GET') {
-    const { goals, plan, earned } = await ownerState(env, owner);
+    const { goals, plan, earned, done } = await ownerState(env, owner);
     const today = madridNow().date;
     // Repasos: solo para el dueño (ajustes.dueno). Si falla (p. ej., tablas aún sin crear), la app sigue sin ellos.
     let repasos;
     try { const aj = await readAjustes(env); if (aj.dueno === owner) repasos = await repState(env, today, aj); }
     catch (e) { console.log('Repasos no disponibles', String(e)); }
-    return json({ goals, plan, earned, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
+    return json({ goals, plan, earned, done, repasos, vapid: env.VAPID_PUBLIC, version: APP_VERSION, today });
   }
 
   // «Lo que viene» de un proyecto de repasos: todos sus puntos por grupos (solo el dueño; se pide al abrir esa hoja)
@@ -247,6 +258,13 @@ async function api(req, env, url, owner) {
     return json({ ok: true });
   }
 
+  // «Terminados»: con todo su historial, los últimos primero. habit: volvería como hábito, sin ocupar hueco
+  if (path === '/api/done' && m === 'GET') {
+    const today = madridNow().date;
+    const goals = (await loadGoals(env, owner, 1)).sort((a, b) => (a.ended < b.ended ? 1 : a.ended > b.ended ? -1 : 0));
+    return json({ goals: goals.map((g) => ({ ...g, habit: resumesAsHabit(g, today) })) });
+  }
+
   if (path === '/api/goals' && m === 'POST') {
     const b = await readBody(req);
     const name = String(b?.name || '').trim().slice(0, 60);
@@ -264,14 +282,30 @@ async function api(req, env, url, owner) {
     const created = DAY_RE.test(b?.created || '') ? b.created : madridNow().date;
     await env.DB.prepare('INSERT INTO goals (id, owner, name, created, sort, per_week, rest, usual, alts) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
       .bind(id, owner, name, created, Date.now(), perWeek, rest, usual, JSON.stringify(alts)).run();
-    return json({ id, name, created, reminder: null, per_week: perWeek, rest, habit_since: null, usual, alts, days: {}, hows: {} }, 201);
+    return json({ id, name, created, reminder: null, per_week: perWeek, rest, habit_since: null, ended: null, pauses: [], usual, alts, days: {}, hows: {} }, 201);
   }
 
-  const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
+  const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore|\/end|\/resume)?$/);
   if (gm) {
     const g = await ownGoal(env, owner, gm[1]);
     if (!g) return fail('No existe', 404);
-    if (gm[2] && m === 'POST') {
+    // Terminar y retomar: devuelven el estado nuevo (objetivos, huecos y cuántos terminados hay)
+    if ((gm[2] === '/end' || gm[2] === '/resume') && m === 'POST') {
+      if (g.deleted_at) return fail('No existe', 404);
+      const end = gm[2] === '/end';
+      if (end !== !!g.ended) {
+        const today = madridNow().date;
+        g.pauses = parsePauses(g.pauses); g.days = await goalDays(env, g.id);
+        if (!end) {
+          const { plan } = await ownerState(env, owner), reason = resumeBlock(g, plan, today);
+          if (reason) return json({ error: NO_ADD[reason], reason, plan }, 409);
+        }
+        const n = end ? endGoal(g, today) : resumeGoal(g, today);
+        await env.DB.prepare('UPDATE goals SET ended = ?2, pauses = ?3 WHERE id = ?1').bind(g.id, n.ended, n.pauses.length ? JSON.stringify(n.pauses) : null).run();
+      }
+      return json(await ownerState(env, owner));
+    }
+    if (gm[2] === '/restore' && m === 'POST') {
       await env.DB.prepare('UPDATE goals SET deleted_at = NULL WHERE id = ?1').bind(g.id).run();
       return json({ ok: true });
     }
@@ -343,6 +377,7 @@ async function api(req, env, url, owner) {
     if (b.day > madridNow().date) return fail('Ese día aún no ha llegado');
     const g = await ownGoal(env, owner, String(b.goal || ''));
     if (!g || g.deleted_at) return fail('No existe', 404);
+    if (g.ended) return fail('Ese objetivo está terminado', 409);
     // how: con qué alternativa se hizo (null = la forma habitual). Sin how, se conserva la que hubiera.
     let how = null;
     if (b.how != null) {
@@ -392,8 +427,8 @@ async function reminders(env) {
   // Los días de descanso no avisan nunca (bit del día de la semana: lunes = 1 … domingo = 64)
   const restBit = 1 << ((new Date(now.date + 'T00:00:00Z').getUTCDay() + 6) % 7);
   const due = (await env.DB.prepare(
-    `SELECT g.id, g.owner, g.name, g.created, g.reminder, g.per_week, g.rest FROM goals g
-     WHERE g.deleted_at IS NULL AND g.habit_since IS NULL AND g.reminder IS NOT NULL AND g.reminder <= ?1
+    `SELECT g.id, g.owner, g.name, g.created, g.reminder, g.per_week, g.rest, g.pauses FROM goals g
+     WHERE g.deleted_at IS NULL AND g.ended IS NULL AND g.habit_since IS NULL AND g.reminder IS NOT NULL AND g.reminder <= ?1
        AND (g.last_reminded IS NULL OR g.last_reminded < ?2) AND (g.rest & ?3) = 0`
   ).bind(now.hm, now.date, restBit).all()).results;
   if (!due.length) return { sent: 0 };
@@ -411,7 +446,7 @@ async function reminders(env) {
     let body = 'Aún no has marcado hoy. ¿Cómo ha ido?';
     if (g.per_week < 7) {
       const from = g.created > monday(now.date) ? g.created : monday(now.date);
-      const target = weekTarget(g.per_week, g.created, now.date, g.rest);
+      const target = weekTarget(g.per_week, g.created, now.date, g.rest, parsePauses(g.pauses));
       const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM days WHERE goal_id = ?1 AND day >= ?2 AND day <= ?3')
         .bind(g.id, from, now.date).first('n');
       if (n >= target) continue;

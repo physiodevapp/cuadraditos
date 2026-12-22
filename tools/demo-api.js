@@ -1,7 +1,7 @@
 // API simulada para la demo pública (edugamboa.com/cuadraditos/). La inserta tools/demo.mjs antes del script de la
 // app, junto con src/rules.js, y responde a fetch('/api/...') en el propio navegador: sin Worker, sin Access, sin D1
 // y sin IA. Los datos son de ejemplo, se generan respecto a hoy y se guardan solo en este navegador (?reset los borra).
-// `evaluate`, `addDays` y `validRest` vienen de src/rules.js (las mismas reglas de constancia que el Worker).
+// `evaluate`, `addDays`, `validRest` y las de terminar y retomar vienen de src/rules.js (las mismas reglas de constancia que el Worker).
 (function () {
   const KEY = 'cd.demo.db';
   const q = new URLSearchParams(location.search);
@@ -23,11 +23,12 @@
       { id: 'demo1', name: 'Caminar 30 minutos', created: addDays(today, -150), reminder: '19:30', per_week: 7, usual: 'Caminar', alts: ['Bici estática', 'Subir escaleras'], p: 0.88 },
       { id: 'demo2', name: 'Leer', created: addDays(today, -60), reminder: '22:00', per_week: 5, rest: 96, usual: null, alts: [], p: 0.75 },
       { id: 'demo3', name: 'Ejercicios de fuerza', created: addDays(today, -40), reminder: null, per_week: 3, usual: 'Gimnasio', alts: ['Bandas elásticas en casa'], p: 0.5 },
+      { id: 'demo4', name: 'Meditar 10 minutos', created: addDays(today, -260), ended: addDays(today, -80), reminder: '21:30', per_week: 7, usual: null, alts: [], p: 0.85 },
     ];
     const days = {}, hows = {};
     for (const g of goals) {
       days[g.id] = {}; hows[g.id] = {};
-      for (let k = g.created; k < today; k = addDays(k, 1)) {
+      for (let k = g.created; k < (g.ended || today); k = addDays(k, 1)) {
         if (r() > g.p) continue;
         const x = r();
         days[g.id][k] = x < 0.1 ? 1 : x < 0.25 ? 2 : x < 0.85 ? 3 : 4;
@@ -51,12 +52,14 @@
     return out;
   };
 
-  function state() {
-    const today = madridNow().date;
-    const goals = db.goals.filter((g) => !g.deleted_at).map((g) => ({
-      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, rest: g.rest || 0, habit_since: g.habit_since,
+  const list = (ended) => db.goals.filter((g) => !g.deleted_at && !!g.ended === ended).map((g) => ({
+      id: g.id, name: g.name, created: g.created, reminder: g.reminder, per_week: g.per_week, rest: g.rest || 0, habit_since: g.habit_since, ended: g.ended || null, pauses: g.pauses || [],
       usual: g.usual, alts: g.alts.slice(), days: { ...(db.days[g.id] || {}) }, hows: { ...(db.hows[g.id] || {}) },
     }));
+
+  function state() {
+    const today = madridNow().date;
+    const goals = list(false);
     const ev = evaluate(goals, db.acc, today);
     for (const [id, since] of Object.entries(ev.habits)) {
       goals.find((g) => g.id === id).habit_since = since;
@@ -64,7 +67,8 @@
     }
     if (!db.acc || ev.earned) db.acc = ev.acc;
     save();
-    return { goals, plan: ev.plan, earned: ev.earned };
+    for (const g of goals) g.prog = progress(g, today);
+    return { goals, plan: ev.plan, earned: ev.earned, done: list(true).length };
   }
 
   // Sugerencias del plan B: en la demo, una lista fija según el tipo de objetivo (sin IA)
@@ -82,6 +86,11 @@
   function handle(method, path, b) {
     if (path === '/api/state' && method === 'GET') return ok({ ...state(), vapid: null, version: '0.0.0', today: madridNow().date });
 
+    if (path === '/api/done' && method === 'GET') {
+      const today = madridNow().date;
+      return ok({ goals: list(true).sort((a, b) => (a.ended < b.ended ? 1 : a.ended > b.ended ? -1 : 0)).map((g) => ({ ...g, habit: resumesAsHabit(g, today) })) });
+    }
+
     if (path === '/api/goals' && method === 'POST') {
       const name = String(b?.name || '').trim().slice(0, 60);
       if (!name) return fail('Falta el nombre');
@@ -98,10 +107,18 @@
       return ok({ ...g, days: {}, hows: {} }, 201);
     }
 
-    const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore)?$/);
+    const gm = path.match(/^\/api\/goals\/([A-Za-z0-9]{1,40})(\/restore|\/end|\/resume)?$/);
     if (gm) {
       const g = goalOf(gm[1]);
       if (!g) return fail('No existe', 404);
+      if ((gm[2] === '/end' || gm[2] === '/resume') && method === 'POST') {
+        const end = gm[2] === '/end', today = madridNow().date, full = { ...g, pauses: g.pauses || [], days: db.days[g.id] || {} };
+        if (end !== !!g.ended) {
+          if (!end) { const { plan } = state(), reason = resumeBlock(full, plan, today); if (reason) return ok({ error: 'Ahora no se puede retomar', reason, plan }, 409); }
+          Object.assign(g, end ? endGoal(full, today) : resumeGoal(full, today)); save();
+        }
+        return ok(state());
+      }
       if (gm[2] && method === 'POST') { g.deleted_at = null; save(); return ok({ ok: true }); }
       if (method === 'DELETE') { g.deleted_at = Date.now(); save(); return ok({ ok: true }); }
       if (method === 'PATCH') {
@@ -130,7 +147,7 @@
       if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(b.day || '') || !Number.isInteger(level) || level < 0 || level > 4) return fail('Datos no válidos');
       if (b.day > madridNow().date) return fail('Ese día aún no ha llegado');
       const g = goalOf(String(b.goal || ''));
-      if (!g || g.deleted_at) return fail('No existe', 404);
+      if (!g || g.deleted_at || g.ended) return fail('No existe', 404);
       const d = (db.days[g.id] ||= {}), h = (db.hows[g.id] ||= {});
       if (level === 0) { delete d[b.day]; delete h[b.day]; }
       else {

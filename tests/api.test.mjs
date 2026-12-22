@@ -1,6 +1,7 @@
 // Prueba local del Worker: D1 simulado con node:sqlite, Access con una clave RSA propia y FCM simulado.
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
+import { Script } from 'node:vm';
 import assert from 'assert';
 import { shortReason } from '../src/ai.js';
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -181,6 +182,66 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal(RULES.cap, 10);
 }
 
+// ---------- Terminar y retomar: reglas ----------
+{
+  const R = await import(ROOT + 'src/rules.js');
+  const { addDays, week, rate, atRisk, missRun, activeAge, habitReady, weekTarget, endGoal, resumeGoal, resumeBlock, resumesAsHabit, progress, evaluate } = R;
+  const T = '2026-12-04'; // viernes
+  const mk = (id, ago, pw, on, x) => { const g = { id, created: addDays(T, -ago), per_week: pw, habit_since: null, pauses: [], days: {}, ...x };
+    for (let i = 0; i <= ago; i++) { const k = addDays(T, -i); if (on(i, k)) g.days[k] = 3; } return g; };
+  // Diario, 100 días: 40 hechos, 30 parado y 30 hechos. Lo parado no resta en nada
+  const p = mk('p', 100, 7, (i) => i > 60 || i <= 30, { pauses: [[addDays(T, -60), addDays(T, -30)]] });
+  assert.equal(rate(p, T, 8), 1, 'el parón no baja el porcentaje');
+  assert.equal(activeAge(p, T), 70, '100 días menos 30 parados');
+  assert.ok(habitReady(p, T)); assert.ok(!atRisk(p, T));
+  assert.ok(rate({ ...p, pauses: [] }, T, 8) < 0.7, 'sin el parón sí contaría como fallo');
+  // Los días parados no suman para los 66 días
+  const q = mk('q', 80, 7, (i) => i > 60 || i < 30, { pauses: [[addDays(T, -60), addDays(T, -29)]] });
+  assert.equal(activeAge(q, T), 49); assert.ok(!habitReady(q, T));
+  // Un día marcado dentro del parón cuenta como hecho y como día en marcha
+  assert.equal(activeAge({ ...q, days: { ...q.days, [addDays(T, -50)]: 2 } }, T), 50);
+  // Recién retomado: los días seguidos sin hacer siguen por donde iban, sin contar lo parado
+  const m = mk('m', 60, 7, (i) => i > 42, { pauses: [[addDays(T, -40), T]] });
+  assert.equal(missRun(m, T), 2); assert.ok(!atRisk(m, T));
+  assert.ok(atRisk({ ...m, pauses: [] }, T));
+  assert.equal(missRun(mk('m2', 60, 7, (i) => i >= 40, { pauses: [[addDays(T, -40), T]] }), T), 0, 'terminado en un día ya marcado');
+  // Semana a medias (parado del jueves en adelante): si no se cumplió no cuenta; si se cumplió, sí
+  const w = { created: '2026-01-01', per_week: 3, days: { '2026-11-16': 3 }, pauses: [['2026-11-19', '2026-12-04']] };
+  assert.deepEqual(week(w, '2026-11-16'), { done: 1, exp: 3, part: true });
+  assert.equal(rate({ ...w, created: '2026-11-09', days: { ...w.days, '2026-11-09': 3, '2026-11-10': 3, '2026-11-11': 3 } }, T, 2), 1);
+  // La semana en que se para pide los N días; la semana en que se retoma, menos (como la primera)
+  assert.deepEqual(week({ created: '2026-01-01', per_week: 3, days: { '2026-11-30': 3 }, ended: '2026-11-30' }, '2026-11-30'), { done: 1, exp: 3, part: true });
+  assert.deepEqual(week({ created: '2026-01-01', per_week: 5, days: { [T]: 3 }, pauses: [['2026-11-01', T]] }, '2026-11-30'), { done: 1, exp: 3, part: true });
+  // Recordatorios: la semana en que se retoma pide menos
+  assert.equal(weekTarget(5, '2026-01-01', T, 0, [['2026-11-01', T]]), 3);
+  assert.equal(weekTarget(5, '2026-01-01', T), 5);
+  // Terminar y retomar: menos de 7 días no es un parón; 7 o más, sí
+  const a = mk('a', 30, 7, () => true);
+  assert.deepEqual(endGoal(a, T), { ended: T, pauses: [] });
+  assert.deepEqual(resumeGoal({ ...a, ended: addDays(T, -6) }, T), { ended: null, pauses: [] });
+  assert.deepEqual(resumeGoal({ ...a, ended: addDays(T, -7) }, T), { ended: null, pauses: [[addDays(T, -7), T]] });
+  // Retomado y terminado otra vez el mismo día sin marcar: vuelve a su fecha
+  const back = { ...a, days: {}, pauses: [['2026-10-01', T]] };
+  assert.deepEqual(endGoal(back, T), { ended: '2026-10-01', pauses: [] });
+  assert.deepEqual(endGoal({ ...back, days: { [T]: 3 } }, T), { ended: T, pauses: [['2026-10-01', T]] });
+  // Por qué no se puede retomar
+  const plan = { slots: 3, used: 2, total: 2, cap: 10, risk: [] }, old = { ...a, ended: addDays(T, -20) };
+  assert.equal(resumeBlock(old, plan, T), null);
+  assert.equal(resumeBlock(old, { ...plan, used: 3 }, T), 'slots');
+  assert.equal(resumeBlock(old, { ...plan, risk: ['x'] }, T), 'risk');
+  assert.equal(resumeBlock({ ...old, ended: T }, { ...plan, risk: ['x'] }, T), null, 'deshacer el mismo día');
+  assert.equal(resumeBlock(old, { ...plan, total: 10 }, T), 'cap');
+  // Un hábito vuelve como hábito sin necesitar hueco, salvo que ya fuera flojo
+  const hb = mk('h', 120, 7, (i) => i >= 20, { habit_since: '2026-10-01', ended: addDays(T, -20) });
+  assert.ok(resumesAsHabit(hb, T)); assert.equal(resumeBlock(hb, { ...plan, used: 3, risk: ['x'] }, T), null);
+  const hf = mk('i', 120, 7, (i) => i >= 26, { habit_since: '2026-10-01', ended: addDays(T, -20) });
+  assert.ok(!resumesAsHabit(hf, T)); assert.equal(resumeBlock(hf, { ...plan, used: 3 }, T), 'slots');
+  // Un parón no hace «viejo» a un objetivo para ganar hueco
+  const y = ['s', 't'].map((id) => mk(id, 40, 7, () => true)).concat(mk('u', 40, 7, (i) => i < 5 || i > 30, { pauses: [[addDays(T, -30), addDays(T, -4)]] }));
+  const ev = evaluate(y, null, T); assert.ok(!ev.earned); assert.equal(ev.plan.next.waitAge, 7);
+  assert.deepEqual(progress(a, T), { age: 30, done: 31, rate: 1, r4: 1, risk: false });
+}
+
 // ---------- API: días por semana, huecos y hábitos ----------
 {
   r = await call('GET', '/api/state');
@@ -235,6 +296,55 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   sql.prepare("UPDATE goals SET created = '2026-01-01' WHERE id = ?").run(bici.id);
   r = await call('GET', '/api/state');
   assert.equal(r.j.goals.find((x) => x.id === bici.id).habit_since, null); assert.equal(r.j.plan.used, 3);
+}
+
+// ---------- API: terminar y retomar ----------
+{
+  const { addDays } = await import(ROOT + 'src/rules.js');
+  const E = 'fin@x.com', C = (m, p, b) => call(m, p, b, E), st = async () => (await C('GET', '/api/state')).j;
+  const ids = []; for (const name of ['Uno', 'Dos', 'Tres']) ids.push((await C('POST', '/api/goals', { name })).j.id);
+  const [a, b, c] = ids;
+  await C('PATCH', '/api/goals/' + a, { reminder: '00:00' });
+  assert.equal((await st()).done, 0);
+  assert.equal((await C('PUT', '/api/days', { goal: a, day: addDays(today, -1), level: 3 })).status, 200);
+  assert.equal((await C('POST', '/api/goals', { name: 'Cuatro' })).status, 409);
+  // Solo el dueño
+  assert.equal((await call('POST', `/api/goals/${a}/end`)).status, 404);
+  // Terminar: sale de los objetivos, libera el hueco y conserva sus días
+  r = await C('POST', `/api/goals/${a}/end`); assert.equal(r.status, 200);
+  assert.equal(r.j.goals.length, 2); assert.equal(r.j.done, 1); assert.equal(r.j.plan.used, 2); assert.ok(r.j.plan.canAdd);
+  assert.equal((await C('POST', `/api/goals/${a}/end`)).j.done, 1, 'repetirlo no cambia nada');
+  r = await C('GET', '/api/done'); assert.equal(r.j.goals.length, 1); assert.equal(r.j.goals[0].ended, today);
+  assert.deepEqual(r.j.goals[0].days, { [addDays(today, -1)]: 3 }); assert.equal(r.j.goals[0].habit, false);
+  assert.equal((await call('GET', '/api/done')).j.goals.length, 0, 'los de otra persona no se ven');
+  assert.equal((await C('PUT', '/api/days', { goal: a, day: today, level: 3 })).status, 409, 'no se marca un terminado');
+  // No avisa
+  sql.prepare('INSERT INTO subs (endpoint, owner, p256dh, auth, created) SELECT endpoint || ?, ?, p256dh, auth, created FROM subs LIMIT 1').run('fin', E);
+  await runCron(); // los avisos pendientes de las pruebas de antes
+  sql.prepare('UPDATE goals SET reminder = ?, last_reminded = NULL WHERE id = ?').run(now.hm, a);
+  let n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0, 'terminado: sin aviso');
+  // Con los huecos llenos no se retoma; al terminar otro, sí, y lo parado queda guardado
+  assert.equal((await C('POST', '/api/goals', { name: 'Cuatro' })).status, 201);
+  sql.prepare('UPDATE goals SET ended = ?, created = ? WHERE id = ?').run(addDays(today, -20), addDays(today, -60), a);
+  sql.prepare('DELETE FROM days WHERE goal_id = ?').run(a);
+  r = await C('POST', `/api/goals/${a}/resume`); assert.equal(r.status, 409); assert.equal(r.j.reason, 'slots');
+  assert.equal((await C('POST', `/api/goals/${b}/end`)).status, 200);
+  assert.deepEqual((await C('GET', '/api/done')).j.goals.map((g) => g.id), [b, a], 'los últimos primero');
+  r = await C('POST', `/api/goals/${a}/resume`); assert.equal(r.status, 200); assert.equal(r.j.done, 1);
+  const g = r.j.goals.find((x) => x.id === a);
+  assert.deepEqual(g.pauses, [[addDays(today, -20), today]]); assert.equal(g.prog.age, 40);
+  n0 = pushes.length; await runCron(); assert.equal(pushes.length, n0 + 1, 'retomado: vuelve a avisar');
+  // Otro flojo (a, sin marcar nunca) impide retomar uno de otro día, pero no deshacer el de hoy
+  assert.deepEqual(r.j.plan.risk, [a]);
+  await C('POST', `/api/goals/${c}/end`);
+  sql.prepare('UPDATE goals SET ended = ? WHERE id = ?').run(addDays(today, -8), b);
+  assert.equal((await C('POST', `/api/goals/${b}/resume`)).j.reason, 'risk');
+  assert.equal((await C('POST', `/api/goals/${c}/resume`)).status, 200);
+  // Eliminar un terminado y deshacerlo: sigue terminado
+  await C('DELETE', '/api/goals/' + b); assert.equal((await st()).done, 0);
+  assert.equal((await C('POST', `/api/goals/${b}/end`)).status, 404);
+  await C('POST', `/api/goals/${b}/restore`); assert.equal((await st()).done, 1);
+  sql.prepare('DELETE FROM subs WHERE owner = ?').run(E); sql.prepare('DELETE FROM goals WHERE owner = ?').run(E);
 }
 
 // ---------- Plan B: forma habitual, alternativas y con cuál se hizo cada día ----------
@@ -553,6 +663,8 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
 // Versión: MAYOR.MENOR.ARREGLO, la misma en la app, el service worker y el Worker
 {
   const html = fs.readFileSync(ROOT + 'public/index.html', 'utf8');
+  // El JavaScript de la página se puede leer (un nombre repetido, p. ej., la dejaría en blanco)
+  for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Script(js));
   const SEMVER = '(\\d+\\.\\d+\\.\\d+)';
   const app = html.match(new RegExp("const VERSION='" + SEMVER + "'"))?.[1];
   const sw = fs.readFileSync(ROOT + 'public/sw.js', 'utf8').match(new RegExp("'cuadraditos-v" + SEMVER + "'"))?.[1];
