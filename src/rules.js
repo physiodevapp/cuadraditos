@@ -18,6 +18,7 @@ export const RULES = {
   riskWeeks: 2,
   riskMiss: 5,       // …o (objetivos diarios) 5 días seguidos sin hacer
   pauseMin: 7,       // un parón más corto no cuenta como parón (sus días cuentan como normales)
+  askGap: 28,        // «¿Te sale solo?»: tras un «Todavía no» (o un parón), se vuelve a preguntar en 4 semanas
   earlyDays: 90,     // dejado pronto: terminado en los últimos 90 días sin llegar a los 66 en marcha (habitAge)
 };
 
@@ -127,10 +128,15 @@ export function habitReady(g, today) {
   return r !== null && r >= RULES.habitRate && sessions(g, today) >= RULES.habitSessions && !atRisk(g, today);
 }
 
-// «Camino a hábito» y «Así iba» en la app: cómo va cada condición de habitReady y el porcentaje de 4 semanas
+// «¿Te sale solo?»: un objetivo que cumple (habitReady) no pasa a hábito hasta que se responde que sí. nextAsk: cuándo se
+// vuelve a preguntar tras un «Todavía no» o tras retomarlo de un parón (g.ask_on).
+export const nextAsk = (today) => addDays(today, RULES.askGap);
+// «Camino a hábito» y «Así iba» en la app: cómo va cada condición de habitReady y el porcentaje de 4 semanas.
+// ready: cumple las cuatro; ask: además, toca preguntarlo
 export const progress = (g, today) => ({
   age: activeAge(g, today), done: sessions(g, today), rate: rate(g, today, RULES.habitWeeks),
   r4: rate(g, today, RULES.slotWeeks), risk: atRisk(g, today),
+  ...((ready) => ({ ready, ask: ready && !(g.ask_on > today) }))(!g.habit_since && habitReady(g, today)),
 });
 
 // Terminar: deja de contar desde hoy (si hoy está marcado, ese día cuenta como hecho). Si se había retomado hoy mismo
@@ -163,15 +169,14 @@ export function resumeBlock(g, plan, today) {
   return plan.used >= plan.slots ? 'slots' : null;
 }
 
-// Evalúa todo: cambios de estado (hábito ↔ objetivo), huecos ganados y si se puede añadir otro.
+// Evalúa todo: hábitos que vuelven a ser objetivo (el paso a hábito lo decide la persona), huecos ganados y si se puede añadir otro.
 // goals: [{id, created, per_week, habit_since, days}]; acc: {slots, slot_at}.
-// Devuelve {habits: {id: habit_since|null} (solo los que cambian), acc (con el hueco nuevo, si lo hay), plan}.
+// Devuelve {habits: {id: null} (solo los que dejan de serlo), acc (con el hueco nuevo, si lo hay), plan}.
 export function evaluate(goals, acc, today) {
   const R = RULES;
   const habits = {};
   for (const g of goals) {
     if (g.habit_since && atRisk(g, today)) habits[g.id] = null;
-    else if (!g.habit_since && habitReady(g, today)) habits[g.id] = today;
   }
   const isHabit = (g) => (g.id in habits ? habits[g.id] : g.habit_since);
   const objs = goals.filter((g) => !isHabit(g));

@@ -20,7 +20,7 @@ app en español de España, 24 h).
   `PUBLIC_PATHS` del Worker y a esa app de Access.** `workers.dev` desactivado.
 - El Worker comprueba la firma del token de Access (`Cf-Access-Jwt-Assertion`, RS256 con las claves
   de `ACCESS_TEAM`) en cada petición; el correo del token es el dueño de los datos.
-- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `rest`, `habit_since`, `ended`, `usual`, `alts` y `pauses` en JSON),
+- **D1 `cuadraditos`** (`schema.sql`): `goals` (con `per_week`, `rest`, `habit_since`, `ended`, `ask_on`, `usual`, `alts` y `pauses` en JSON),
   `days` (`level` 1–4, 0 = sin fila; `how` = alternativa usada, NULL = la habitual), `subs`, `accounts` (huecos ganados). Migraciones para la base ya creada en `migrations/`.
   Los objetivos se borran con `deleted_at` (recuperables con «Deshacer»).
 - **Web Push** (`src/push.js`): aes128gcm + VAPID con WebCrypto, sin librerías. La clave privada es el
@@ -68,7 +68,11 @@ app en español de España, 24 h).
   sin cargar sus días. Con 2 o más, en «Nuevo objetivo» la fila «Retomar uno terminado» pasa a «¿Y si retomas uno?» con el
   número (`backRow()`). Solo recuerda: nunca bloquea ni pide confirmación, porque terminar es libre.
 - **Camino a hábito** (3.21.0): `/api/state` da en cada objetivo `prog` (`progress()`: días en marcha, días hechos, porcentaje de 8 y de 4
-  semanas, si va flojo). Solo se enseña; las reglas y el paso automático a hábito no cambian.
+  semanas, si va flojo, `ready`, si cumple las cuatro, y `ask`, si además toca preguntarlo).
+- **«¿Te sale solo?»** (3.23.0, `goals.ask_on`, migración `0009`): cumplir para hábito (`habitReady()`) ya no lo cambia solo; sigue siendo objetivo,
+  con su hueco y su aviso, hasta que se responde (`POST /api/goals/<id>/habit` `{answer}`): `yes` pasa a hábito; `no` guarda en `ask_on` la fecha de la próxima
+  pregunta (`nextAsk()`, 4 semanas, `RULES.askGap`); `undo` deshace el sí y no toca `ask_on`. 409 si ya no cumple o está terminado. Retomar tras un parón de 7 días o más
+  también lo aplaza 4 semanas; un terminar y deshacer no cambia nada. La vuelta de hábito a objetivo sigue siendo automática (`evaluate()`).
 - **Repasos** (`src/repasos.js`, v20–22): calendario Leitner de los proyectos de estudio «Pruebas Ortopédicas» y
   «Fisiología humana». Plan aprobado en el doc «Plan: calendario de repasos compartido» (versión 10; la 9 hace que
   adelantar un atrasado o una alta como extra cuente como repaso normal: lo decide la sentencia de resultado de Claude, no la app;
@@ -137,7 +141,7 @@ Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarl
 Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
-nueva: `CACHE` en `sw.js` (`cuadraditos-v3.22.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.22.0»)
+nueva: `CACHE` en `sw.js` (`cuadraditos-v3.23.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.23.0»)
 y `APP_VERSION` en `src/worker.js`. Las tres iguales; `npm test` lo comprueba (y que `VERSIONES.md` tenga su fila).
 Un cambio que solo toca el Worker o la base de datos, sin la PWA, no sube la versión.
 
@@ -209,6 +213,10 @@ Uso final desde el móvil, con una mano. Mismo espíritu que la PWA de mi-conga:
   (`.hmb`) y se cambia en su pantalla «Hora del aviso» (`hourHTML()`, Cancelar | Aceptar; se guarda con el Guardar del objetivo); «Terminar o
   eliminar ›» (`leaveHTML()`) abre una pantalla con las dos opciones, para que abajo queden solo los botones principales (Cancelar | Guardar;
   lo pidió Edu); y los resúmenes de las filas, en una línea. Si se añade algo a esta hoja, volver a comprobar que cabe.
+- **«¿Te sale solo?»** (3.23.0, `askHTML()`): sale sola tras cargar (`askSoon()`; hoja `ask`), una por apertura y día aunque cumplan varios, nunca con otra
+  hoja abierta ni a los 10 s de venir de un aviso. Cerrarla sin responder es «Todavía no» (`leaveAsk()`), salvo en los primeros 0,6 s, en que un toque
+  no cuenta como respuesta. En «Camino a hábito», la fila dice «¿Te sale solo?» o «Todavía no» con la barra llena y abre la misma pregunta dentro de la hoja del
+  objetivo (ahí, volver o cerrar no responde nada).
 - **Selector de hora**: ruedas con scroll-snap (horas 00–23, minutos de 5 en 5; flechas del teclado
   también). Una hora antigua que no sea múltiplo de 5 se conserva mientras no se toquen las ruedas.
 - **Cuadrícula**: `layoutGraph()` calcula cuántas semanas caben y un tamaño de cuadrado entero, para

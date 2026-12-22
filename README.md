@@ -4,7 +4,7 @@ Seguimiento diario de objetivos con la cuadrícula verde de GitHub: un cuadrado 
 más verde cuanto más de lo previsto (Lo mínimo, A medias, Cumplido, De más). Varios objetivos, cada uno
 con los días por semana que se quiera y su recordatorio con avisos nativos en el móvil (Web Push).
 Al principio hay 3 huecos para objetivos; se ganan más con constancia (hasta 5) y un objetivo mantenido
-mucho tiempo pasa a ser hábito y deja su hueco libre (reglas en `src/rules.js`).
+mucho tiempo puede pasar a hábito (la app lo pregunta) y dejar su hueco libre (reglas en `src/rules.js`).
 
 **Demo**: https://edugamboa.com/cuadraditos/ (datos de ejemplo guardados solo en tu navegador; sin avisos ni IA).
 
@@ -43,6 +43,7 @@ Móvil (PWA) ──HTTPS──► Cloudflare Access ──► Worker «cuadradit
 | POST | `/api/goals` `{name, per_week?}` | Crear objetivo (409 si no hay hueco libre) |
 | PATCH | `/api/goals/<id>` `{name?, per_week?: 1-7, usual?, alts?: [máx. 4], reminder?: "HH:MM"\|null}` | Renombrar (409 `{verdict}` si parece otro objetivo) / días por semana / plan B / hora del recordatorio |
 | POST | `/api/goals/<id>/end` · `/api/goals/<id>/resume` | Terminar / retomar; devuelven el estado (409 `{reason, plan}` si no se puede retomar) |
+| POST | `/api/goals/<id>/habit` `{answer:'yes'\|'no'\|'undo'}` | «¿Te sale solo?»: pasar a hábito, preguntar en 4 semanas o deshacer el sí. Devuelve el estado |
 | GET | `/api/done` | Objetivos terminados con todo su historial |
 | DELETE | `/api/goals/<id>` · POST `/api/goals/<id>/restore` | Eliminar (recuperable) / deshacer |
 | PUT | `/api/days` `{goal, day, level, how?}` | Marcar un día (0 = quitar; `how` = alternativa del plan B, null = la habitual). No admite días futuros |

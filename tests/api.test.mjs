@@ -151,10 +151,10 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   const wr = { created: '2026-12-03', per_week: 5, rest: SD, days: { '2026-12-03': 3, '2026-12-05': 3 } };
   assert.deepEqual(week(wr, '2026-11-30'), { done: 2, exp: 2 });
   assert.deepEqual(week({ ...wr, created: '2026-01-01' }, '2026-11-30'), { done: 2, exp: 5 });
-  // Diario, 70 días todos hechos: pasa a hábito
+  // Diario, 70 días todos hechos: cumple para hábito, pero no pasa solo (se pregunta)
   const d70 = mk('a', 70, 7, () => true);
   assert.ok(habitReady(d70, T));
-  assert.equal(evaluate([d70], null, T).habits.a, T);
+  assert.deepEqual(evaluate([d70], null, T).habits, {}); assert.equal(evaluate([d70], null, T).plan.used, 1, 'ocupa su hueco hasta responder');
   // Hábito con 5 días seguidos sin hacer: vuelve a objetivo
   const rel = { ...mk('b', 100, 7, (k, i) => i > 5), habit_since: '2026-10-01' };
   assert.ok(atRisk(rel, T)); assert.equal(evaluate([rel], null, T).habits.b, null);
@@ -239,7 +239,7 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   // Un parón no hace «viejo» a un objetivo para ganar hueco
   const y = ['s', 't'].map((id) => mk(id, 40, 7, () => true)).concat(mk('u', 40, 7, (i) => i < 5 || i > 30, { pauses: [[addDays(T, -30), addDays(T, -4)]] }));
   const ev = evaluate(y, null, T); assert.ok(!ev.earned); assert.equal(ev.plan.next.waitAge, 7);
-  assert.deepEqual(progress(a, T), { age: 30, done: 31, rate: 1, r4: 1, risk: false });
+  assert.deepEqual(progress(a, T), { age: 30, done: 31, rate: 1, r4: 1, risk: false, ready: false, ask: false });
 }
 
 // ---------- API: días por semana, huecos y hábitos ----------
@@ -345,6 +345,38 @@ assert.equal((await call('GET', '/api/state')).j.goals.length, 1);
   assert.equal((await C('POST', `/api/goals/${b}/end`)).status, 404);
   await C('POST', `/api/goals/${b}/restore`); assert.equal((await st()).done, 1);
   sql.prepare('DELETE FROM subs WHERE owner = ?').run(E); sql.prepare('DELETE FROM goals WHERE owner = ?').run(E);
+}
+
+// ---------- «¿Te sale solo?» ----------
+{
+  const { addDays, progress } = await import(ROOT + 'src/rules.js');
+  const E = 'solo@x.com', C = (m, p, b) => call(m, p, b, E), get = async (id) => (await C('GET', '/api/state')).j.goals.find((g) => g.id === id);
+  const id = (await C('POST', '/api/goals', { name: 'Uno' })).j.id, say = (answer) => C('POST', `/api/goals/${id}/habit`, { answer });
+  assert.equal((await say('yes')).status, 409, 'aún no cumple'); assert.equal((await say('quizá')).status, 400);
+  sql.prepare('UPDATE goals SET created = ? WHERE id = ?').run(addDays(today, -80), id);
+  const ins = sql.prepare('INSERT INTO days (goal_id, day, level) VALUES (?, ?, 3)'); for (let i = 1; i <= 80; i++) ins.run(id, addDays(today, -i));
+  let g = await get(id); assert.equal(g.habit_since, null, 'no pasa solo'); assert.ok(g.prog.ready && g.prog.ask);
+  assert.equal((await call('POST', `/api/goals/${id}/habit`, { answer: 'yes' })).status, 404, 'solo el dueño');
+  // Todavía no: sigue igual y se vuelve a preguntar a las 4 semanas, si aún cumple
+  r = await say('no'); g = r.j.goals[0]; assert.equal(g.ask_on, addDays(today, 28)); assert.ok(g.prog.ready && !g.prog.ask); assert.equal(r.j.plan.used, 1);
+  const f = { ...g, days: { ...g.days } }; for (let i = 0; i < 28; i++) f.days[addDays(today, i)] = 3;
+  assert.ok(!progress(f, addDays(today, 27)).ask); assert.ok(progress(f, addDays(today, 28)).ask);
+  assert.ok(!progress({ ...g }, addDays(today, 28)).ask, 'si ya no cumple, no se pregunta');
+  // Sí: pasa a hábito y libera su hueco; deshacer lo deja como estaba (también la fecha)
+  r = await say('yes'); assert.equal(r.j.goals[0].habit_since, today); assert.equal(r.j.plan.used, 0); assert.ok(!r.j.goals[0].prog.ask);
+  assert.equal((await say('no')).j.goals[0].habit_since, today, 'un hábito no se cambia con «no»');
+  r = await say('undo'); assert.equal(r.j.goals[0].habit_since, null); assert.equal(r.j.goals[0].ask_on, addDays(today, 28)); assert.equal(r.j.plan.used, 1);
+  // Pregunta pendiente al terminar: terminado no se responde; deshacerlo la deja pendiente; tras un parón, espera 4 semanas
+  sql.prepare('UPDATE goals SET ask_on = NULL WHERE id = ?').run(id);
+  await C('POST', `/api/goals/${id}/end`); assert.equal((await say('yes')).status, 409);
+  r = await C('POST', `/api/goals/${id}/resume`); assert.ok(r.j.goals[0].prog.ask);
+  sql.prepare('UPDATE goals SET ended = ? WHERE id = ?').run(addDays(today, -7), id); sql.prepare('DELETE FROM days WHERE goal_id = ? AND day >= ?').run(id, addDays(today, -7));
+  r = await C('POST', `/api/goals/${id}/resume`); g = r.j.goals[0]; assert.equal(g.ask_on, addDays(today, 28)); assert.ok(g.prog.ready && !g.prog.ask);
+  assert.equal((await say('yes')).j.goals[0].habit_since, today, 'se puede responder antes');
+  // La recaída sigue siendo automática
+  sql.prepare('DELETE FROM days WHERE goal_id = ? AND day >= ?').run(id, addDays(today, -40)); sql.prepare('UPDATE goals SET pauses = NULL WHERE id = ?').run(id);
+  assert.equal((await get(id)).habit_since, null);
+  sql.prepare('DELETE FROM goals WHERE owner = ?').run(E);
 }
 
 // ---------- Recordatorio: objetivos dejados pronto ----------
