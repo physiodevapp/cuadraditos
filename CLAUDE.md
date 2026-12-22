@@ -137,8 +137,17 @@ app en español de España, 24 h).
 
 **Workers Builds**: al fusionar en `main`, Cloudflare ejecuta `npx wrangler deploy`. Los cambios
 entran siempre por pull request revisada por Edu. Los secretos (VAPID y `ANTHROPIC_API_KEY`) se conservan entre despliegues.
-Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y aplicarlo aparte (MCP de
-Cloudflare o `wrangler d1 execute cuadraditos --remote`), antes de fusionar el código que lo usa.
+Cambios de esquema de D1: añadir el SQL a `schema.sql` (idempotente) y a `migrations/`, y aplicarlo aparte
+antes de fusionar el código que lo usa.
+
+**Acceso a la base de datos**: las sesiones de Claude Code de este proyecto se abren con el entorno «cloudflare» (antes
+«escaleras»), compartido con Escaleras. Lleva guardado el token de Cloudflare, que el proxy añade solo a las peticiones a
+`api.cloudflare.com` (no se ve ni hay que pedirlo): `POST /client/v4/accounts/<cuenta>/d1/database/<id>/query` con
+`{"sql": "…"}`; el id de la base está en `wrangler.jsonc`.
+- El token llega también a las bases de otros proyectos: desde aquí solo se toca `cuadraditos`.
+- Cada cambio en la base necesita el visto bueno de Edu; las lecturas, no. Después de aplicarlo, comprobarlo con una lectura.
+- En otro entorno (por ejemplo «Default») no hay token. Si además el conector de Cloudflare no trae `execute`, no se puede
+  escribir: decírselo a Edu para que abra la sesión con «cloudflare» o pegue el SQL en la consola de D1.
 
 Si cambia `public/sw.js` o cualquier archivo de la PWA, subir la versión para que el móvil coja la
 nueva: `CACHE` en `sw.js` (`cuadraditos-v3.23.0`), `VERSION` en `index.html` (se ve abajo, «Sincronizado · v3.23.0»)
